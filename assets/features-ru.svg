@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="600" viewBox="0 0 1280 600" fill="none" role="img" aria-label="GlassTavern 1.13.2 — что нового">
+<defs>
+<linearGradient id="fbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1a21"/><stop offset=".55" stop-color="#151013"/><stop offset="1" stop-color="#100c0e"/></linearGradient>
+<linearGradient id="fglass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".075"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
+<linearGradient id="fstroke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".32" stop-color="#fff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient>
+<linearGradient id="ftitle" gradientUnits="userSpaceOnUse" x1="60" y1="70" x2="560" y2="130"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#f3e6e9"/><stop offset="1" stop-color="#ff8fa3"/></linearGradient>
+<filter id="fblur" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="72"/></filter>
+<filter id="fdrop" x="-25%" y="-25%" width="150%" height="165%"><feGaussianBlur in="SourceAlpha" stdDeviation="8" result="b"/><feOffset in="b" dx="0" dy="10" result="o"/><feFlood flood-color="#0a0607" flood-opacity=".55" result="c"/><feComposite in="c" in2="o" operator="in" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="fround"><rect x="0" y="0" width="1280" height="600" rx="26"/></clipPath>
+</defs>
+<rect width="1280" height="600" rx="26" fill="url(#fbg)"/>
+<circle cx="1130" cy="10" r="220" fill="#ff8fa3" opacity=".26" filter="url(#fblur)" clip-path="url(#fround)"/>
+<circle cx="120" cy="600" r="200" fill="#ffb3c1" opacity=".18" filter="url(#fblur)" clip-path="url(#fround)"/>
+<circle cx="700" cy="620" r="180" fill="#f5c2e7" opacity=".12" filter="url(#fblur)" clip-path="url(#fround)"/>
+<rect x="16" y="16" width="1248" height="568" rx="22" fill="url(#fglass)" stroke="url(#fstroke)" stroke-width="1.4"/>
+<rect x="56" y="17.5" width="380" height="1.4" rx=".7" fill="#fff" opacity=".32"/>
+<text x="64" y="86" font-family="ui-monospace, 'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="20" letter-spacing="2.4" fill="#ff8fa3">GLASSTAVERN 1.13.2 · ГЛАВНОЕ</text>
+<text x="60" y="158" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="-0.8" fill="url(#ftitle)">Что нового в 1.13.2</text>
+<circle cx="1188" cy="140" r="8" fill="#ff8fa3"/><circle cx="1216" cy="140" r="8" fill="#ffb3c1" opacity=".7"/><circle cx="1244" cy="140" r="8" fill="#f5c2e7" opacity=".45"/>
+<g filter="url(#fdrop)">
+<rect x="64" y="200" width="372" height="164" rx="24" fill="#140c0f" fill-opacity=".55" stroke="url(#fstroke)" stroke-width="1.3"/>
+<rect x="64" y="200" width="372" height="164" rx="24" fill="url(#fglass)"/>
+<circle cx="106" cy="242" r="17" fill="#ff8fa3" fill-opacity=".16" stroke="#ff8fa3" stroke-opacity=".6" stroke-width="1.3"/>
+<text x="106" y="249" text-anchor="middle" font-family="ui-monospace, 'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="16" font-weight="700" fill="#ff8fa3">01</text>
+<text x="86" y="294" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="700" fill="#f8eef0">Групповые чаты</text>
+<text x="86" y="324" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">Несколько персонажей, режимы</text>
+<text x="86" y="348" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">выбора говорящего, общий промпт</text>
+</g>
+<g filter="url(#fdrop)">
+<rect x="458" y="200" width="372" height="164" rx="24" fill="#140c0f" fill-opacity=".55" stroke="url(#fstroke)" stroke-width="1.3"/>
+<rect x="458" y="200" width="372" height="164" rx="24" fill="url(#fglass)"/>
+<circle cx="500" cy="242" r="17" fill="#ffb3c1" fill-opacity=".16" stroke="#ffb3c1" stroke-opacity=".6" stroke-width="1.3"/>
+<text x="500" y="249" text-anchor="middle" font-family="ui-monospace, 'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="16" font-weight="700" fill="#ffb3c1">02</text>
+<text x="480" y="294" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="700" fill="#f8eef0">Frosted Glass</text>
+<text x="480" y="324" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">Опциональный редизайн —</text>
+<text x="480" y="348" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">активен ровно один стиль</text>
+</g>
+<g filter="url(#fdrop)">
+<rect x="852" y="200" width="372" height="164" rx="24" fill="#140c0f" fill-opacity=".55" stroke="url(#fstroke)" stroke-width="1.3"/>
+<rect x="852" y="200" width="372" height="164" rx="24" fill="url(#fglass)"/>
+<circle cx="894" cy="242" r="17" fill="#f5c2e7" fill-opacity=".16" stroke="#f5c2e7" stroke-opacity=".6" stroke-width="1.3"/>
+<text x="894" y="249" text-anchor="middle" font-family="ui-monospace, 'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="16" font-weight="700" fill="#f5c2e7">03</text>
+<text x="874" y="294" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="700" fill="#f8eef0">Тихий фон</text>
+<text x="874" y="324" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">Тёплый процесс, мгновенный запуск,</text>
+<text x="874" y="348" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">без фоновых уведомлений</text>
+</g>
+<g filter="url(#fdrop)">
+<rect x="64" y="386" width="372" height="164" rx="24" fill="#140c0f" fill-opacity=".55" stroke="url(#fstroke)" stroke-width="1.3"/>
+<rect x="64" y="386" width="372" height="164" rx="24" fill="url(#fglass)"/>
+<circle cx="106" cy="428" r="17" fill="#ff8fa3" fill-opacity=".16" stroke="#ff8fa3" stroke-opacity=".6" stroke-width="1.3"/>
+<text x="106" y="435" text-anchor="middle" font-family="ui-monospace, 'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="16" font-weight="700" fill="#ff8fa3">04</text>
+<text x="86" y="480" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="700" fill="#f8eef0">Производительность</text>
+<text x="86" y="510" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">Фон ≈15 к/с, кэш сборки</text>
+<text x="86" y="534" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">промпта, без лишних перерисовок</text>
+</g>
+<g filter="url(#fdrop)">
+<rect x="458" y="386" width="372" height="164" rx="24" fill="#140c0f" fill-opacity=".55" stroke="url(#fstroke)" stroke-width="1.3"/>
+<rect x="458" y="386" width="372" height="164" rx="24" fill="url(#fglass)"/>
+<circle cx="500" cy="428" r="17" fill="#ffb3c1" fill-opacity=".16" stroke="#ffb3c1" stroke-opacity=".6" stroke-width="1.3"/>
+<text x="500" y="435" text-anchor="middle" font-family="ui-monospace, 'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="16" font-weight="700" fill="#ffb3c1">05</text>
+<text x="480" y="480" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="700" fill="#f8eef0">Надёжная связь</text>
+<text x="480" y="510" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">Подтверждения, досыл и heartbeat</text>
+<text x="480" y="534" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">даже через Temporary Bridge</text>
+</g>
+<g filter="url(#fdrop)">
+<rect x="852" y="386" width="372" height="164" rx="24" fill="#140c0f" fill-opacity=".55" stroke="url(#fstroke)" stroke-width="1.3"/>
+<rect x="852" y="386" width="372" height="164" rx="24" fill="url(#fglass)"/>
+<circle cx="894" cy="428" r="17" fill="#f5c2e7" fill-opacity=".16" stroke="#f5c2e7" stroke-opacity=".6" stroke-width="1.3"/>
+<text x="894" y="435" text-anchor="middle" font-family="ui-monospace, 'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="16" font-weight="700" fill="#f5c2e7">06</text>
+<text x="874" y="480" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="700" fill="#f8eef0">Local-first</text>
+<text x="874" y="510" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">Свои ключи, свои чаты, без сервера</text>
+<text x="874" y="534" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="18" fill="#bba9ad">Android 8.0+ · GPL-3.0</text>
+</g>
+</svg>

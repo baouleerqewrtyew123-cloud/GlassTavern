@@ -25,6 +25,10 @@
 
 **GlassTavern** — Android-клиент ролевых чатов с LLM в стиле SillyTavern, **без сервера**. Всё работает на телефоне: свой API-ключ, свои персонажи, свои чаты. Kotlin + Jetpack Compose, стили Liquid Glass и Frosted Glass, русский и английский интерфейс, без рекламы и аккаунтов.
 
+<div align="center">
+  <img src="assets/features-ru.svg" width="100%" alt="GlassTavern 1.13.2 — что нового">
+</div>
+
 ## 📥 Скачать
 
 Готовый APK: [**Releases → `GlassTavern-1.13.2.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (версия 1.13.2, versionCode 26, ~18 МБ, Android 8.0+). Разрешите установку из неизвестных источников и установите.

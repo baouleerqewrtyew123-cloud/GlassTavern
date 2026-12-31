@@ -41,7 +41,7 @@
 The app ships with **English (primary)** and **Русский**; switch in Settings → Language (Auto / English / Русский) without restart. Release assets include `README.en.md`, `README.ru.md`, `RELEASE-NOTES.en.md`, `RELEASE-NOTES.ru.md` and `LOCALIZATION.md`.
 
 ## Assets
-`GlassTavern-@VERSION@.apk` · `SHA256SUMS.txt` · `update.json` · `hero-en.png` · `hero-ru.png` · `README.en.md` · `README.ru.md` · `RELEASE-NOTES.en.md` · `RELEASE-NOTES.ru.md` · `LOCALIZATION.md`
+`GlassTavern-@VERSION@.apk` · `SHA256SUMS.txt` · `update.json` · `hero-en.png` · `hero-ru.png` · `features-en.png` · `features-ru.png` · `README.en.md` · `README.ru.md` · `RELEASE-NOTES.en.md` · `RELEASE-NOTES.ru.md` · `LOCALIZATION.md`
 
 **SHA-256** (`GlassTavern-@VERSION@.apk`): `@SHA@`
 

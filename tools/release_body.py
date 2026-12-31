@@ -62,17 +62,22 @@ def main() -> int:
     body = "\n".join([
         f"![GlassTavern {ver} — English]({base}/hero-en.png)",
         "",
+        f"![GlassTavern {ver} — highlights (EN)]({base}/features-en.png)",
+        "",
         en,
         "---",
         "",
         f"![GlassTavern {ver} — Русский]({base}/hero-ru.png)",
+        "",
+        f"![GlassTavern {ver} — что нового (RU)]({base}/features-ru.png)",
         "",
         ru,
         "---",
         "",
         "<sub>EN is the primary language · приоритетный язык — английский · assets: "
         + " · ".join(f"`{n}`" for n in (
-            f"GlassTavern-{ver}.apk", "SHA256SUMS.txt", "update.json", "hero-en.png", "hero-ru.png", *FILES, "LOCALIZATION.md",
+            f"GlassTavern-{ver}.apk", "SHA256SUMS.txt", "update.json",
+            "hero-en.png", "hero-ru.png", "features-en.png", "features-ru.png", *FILES, "LOCALIZATION.md",
         ))
         + "</sub>",
         "",

@@ -41,7 +41,7 @@
 В приложении **English (приоритетный)** и **Русский**; переключение в Настройках → Язык (Авто / English / Русский) без перезапуска. В ассетах релиза: `README.en.md`, `README.ru.md`, `RELEASE-NOTES.en.md`, `RELEASE-NOTES.ru.md`, `LOCALIZATION.md`.
 
 ## Файлы релиза
-`GlassTavern-@VERSION@.apk` · `SHA256SUMS.txt` · `update.json` · `hero-en.png` · `hero-ru.png` · `README.en.md` · `README.ru.md` · `RELEASE-NOTES.en.md` · `RELEASE-NOTES.ru.md` · `LOCALIZATION.md`
+`GlassTavern-@VERSION@.apk` · `SHA256SUMS.txt` · `update.json` · `hero-en.png` · `hero-ru.png` · `features-en.png` · `features-ru.png` · `README.en.md` · `README.ru.md` · `RELEASE-NOTES.en.md` · `RELEASE-NOTES.ru.md` · `LOCALIZATION.md`
 
 **SHA-256** (`GlassTavern-@VERSION@.apk`): `@SHA@`
 

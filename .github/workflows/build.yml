@@ -66,6 +66,8 @@ jobs:
           (cd rel && sha256sum "GlassTavern-${VER}.apk" > SHA256SUMS.txt)
           rsvg-convert -w 1800 -o rel/hero-en.png assets/hero-en.svg
           rsvg-convert -w 1800 -o rel/hero-ru.png assets/hero-ru.svg
+          rsvg-convert -w 1800 -o rel/features-en.png assets/features-en.svg
+          rsvg-convert -w 1800 -o rel/features-ru.png assets/features-ru.svg
           python3 tools/release_body.py "$VER" "$VC" "$SIZE" "$SHA" "${{ github.repository }}" "$GITHUB_REF_NAME" rel
           ls -la rel
       - name: Publish GitHub Release
@@ -73,7 +75,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          ASSETS=(rel/GlassTavern-*.apk rel/SHA256SUMS.txt rel/update.json rel/hero-en.png rel/hero-ru.png rel/LOCALIZATION.md rel/README.en.md rel/README.ru.md rel/RELEASE-NOTES.en.md rel/RELEASE-NOTES.ru.md)
+          ASSETS=(rel/GlassTavern-*.apk rel/SHA256SUMS.txt rel/update.json rel/hero-en.png rel/hero-ru.png rel/features-en.png rel/features-ru.png rel/LOCALIZATION.md rel/README.en.md rel/README.ru.md rel/RELEASE-NOTES.en.md rel/RELEASE-NOTES.ru.md)
           TITLE="GlassTavern ${GITHUB_REF_NAME#v}"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${ASSETS[@]}" --clobber
