@@ -1,0 +1,46 @@
+# GlassTavern @VERSION@ — English (primary)
+
+**Local-first LLM roleplay chats for Android · version @VERSION@ (versionCode @VC@) · Android 8.0+ · GPL-3.0-or-later**
+
+## Download & install
+
+1. Download **`GlassTavern-@VERSION@.apk`** below and confirm the SHA-256 in `SHA256SUMS.txt`.
+2. Allow installation from unknown sources and install. The APK is signed with the project's shared key, so it installs **over** 1.12.x and keeps all chats.
+3. In-app update: the OTA manifest `update.json` is attached to this release, so GlassTavern shows the update banner automatically.
+
+## What's new in @VERSION@
+
+### ⚡ Performance
+- The animated backdrop no longer redraws at 120–144 Hz — it updates at ≈15 fps (slow drifting blobs, same look, far less GPU load and heat).
+- The chat prompt is rebuilt only when messages, persona, preset or model actually change (no more re-assembly on every tiny state change).
+- Only **one** visual style is active at a time: when Frosted Glass is on, the code and brushes of Minimalism / Liquid Glass are never created.
+
+### 👥 Group chats (same UI style)
+- Several characters in one chat: members and order, enable/disable, weight, reply-length limit, personal instruction and name colour for each member.
+- Speaker modes: **Smart** (the model picks who answers next), **Round-robin**, **Random** (weighted), **Manual** (pick the next speaker in the chat).
+- Replies per turn (1–6), shared group prompt with `{{char}}` / `{{user}}` macros, names/avatars/colours on every bubble, "X is typing…" indicator.
+- Any regular chat can be turned into a group chat — history is preserved.
+
+### 🧊 Frosted Glass — optional redesign
+- New style *Frosted Glass*: matte translucent film, deep gloss, glowing rim, soft layered backdrop.
+- Settings → Appearance → Style: Minimalism / Liquid Glass / Frosted Glass, plus depth and gloss sliders.
+- Two built-in Frosted Glass themes (dark & light); 17 built-in themes in total.
+
+### 🔋 Background work without a notification
+- "Always run in background" (Settings → Background & launch) keeps the process warm: instant launch, generation and the developer link never break after minimising.
+- The notification is hidden (importance NONE channel); Android may still list the app in the running-in-background screen.
+- With Trusted admin enabled, the client keeps the link alive in the background by itself.
+
+### 🔗 Reliable client link (fixed)
+- Chat chunks were being sent into a stale connection and were silently lost when the bridge reconnected or hit HTTP 429; chats could only be fetched after many attempts. Fixed.
+- Per-part acknowledgements (`LK.CHACK`), resend of missing parts into the **current** live connection, request auto-repeat, duplicate filtering, PING↔HELLO heartbeat — chats and logs now arrive over the Temporary Bridge as reliably as over LAN.
+
+## Localization
+The app ships with **English (primary)** and **Русский**; switch in Settings → Language (Auto / English / Русский) without restart. Release assets include `README.en.md`, `README.ru.md`, `RELEASE-NOTES.en.md`, `RELEASE-NOTES.ru.md` and `LOCALIZATION.md`.
+
+## Assets
+`GlassTavern-@VERSION@.apk` · `SHA256SUMS.txt` · `update.json` · `hero-en.png` · `hero-ru.png` · `README.en.md` · `README.ru.md` · `RELEASE-NOTES.en.md` · `RELEASE-NOTES.ru.md` · `LOCALIZATION.md`
+
+**SHA-256** (`GlassTavern-@VERSION@.apk`): `@SHA@`
+
+**Full description / Полное описание:** [`README.en.md`](@REPO@/blob/main/README.md) · [`README.ru.md`](@REPO@/blob/main/README.ru.md)
