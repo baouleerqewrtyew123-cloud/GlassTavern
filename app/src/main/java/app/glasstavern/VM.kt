@@ -1141,18 +1141,18 @@ class VM(internal val app: Application) {
         scope.launch { val s = f(adminState); adminState = s; DevStore.saveAdmin(s) }
     }
 
-    /** Запустить фоновую связь: хаб и сервис переднего плана (сервис нужен, чтобы система не усыпляла процесс). */
+    /** Запустить фоновую связь: хаб и единственный фоновый сервис (его уведомление полностью скрыто). */
     fun linkEnsure() {
         link.start()
         // связь держится в фоне, если включена фоновая связь, Trusted admin или постоянная фоновая работа приложения
         val bgLink = data.dev.linkBg || data.dev.trustedAdmin || data.bg.always
-        if (bgLink && (data.dev.inboxOn || adminState.clients.any { it.watch })) LinkService.start(app)
+        if (bgLink && (data.dev.inboxOn || adminState.clients.any { it.watch })) KeepService.start(app)
     }
 
     // ---------- фоновая работа (тёплый процесс, быстрый запуск, скрытое уведомление) ----------
     fun bgSet(always: Boolean, silent: Boolean) {
         update { it.copy(bg = BgCfg(always = always, silent = silent)) }
-        if (always) { KeepService.start(app); linkEnsure() } else KeepService.stop(app)
+        if (always) linkEnsure() else if (!data.dev.linkBg && !data.dev.trustedAdmin) KeepService.stop(app)
     }
 
     /** Убедиться, что фоновый сервис запущен (если включено «всегда работать в фоне»). */
@@ -1168,7 +1168,7 @@ class VM(internal val app: Application) {
 
     fun devLinkBg(on: Boolean) {
         devSet { it.copy(linkBg = on) }
-        if (on) linkEnsure() else runCatching { app.stopService(android.content.Intent(app, LinkService::class.java)) }
+        if (on) linkEnsure() else if (!data.bg.always && !data.dev.trustedAdmin) KeepService.stop(app)
     }
 
     /** Trusted admin одним нажатием: текст в журнале + каналы связи включены (фоновое уведомление НЕ включается), чтобы админ получил все привилегии. */

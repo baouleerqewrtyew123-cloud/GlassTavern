@@ -21,36 +21,39 @@ object Notif {
     private const val CH_GEN = "gen"
     private const val CH_DONE = "done"
     private const val CH_DEV = "dev"
-    const val CH_LINK = "link"
-    const val CH_KEEP = "keep"
-    const val CH_KEEP_SILENT = "keep_silent"
+    /** Единственный канал фоновой работы: важность NONE — уведомление FGS скрыто (никаких «Связь с разработчиком активна» / «Приложение готово к работе»). */
+    const val CH_BG = "bg"
+    const val CH_LINK = CH_BG
+    const val CH_KEEP = CH_BG
+    const val CH_KEEP_SILENT = CH_BG
+    /** Старые каналы 1.13.0 со «тихой» важностью MIN: понизить важность существующего канала нельзя, поэтому удаляем. */
+    private val LEGACY = listOf("link", "keep", "keep_silent")
 
     fun channels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
+        for (id in LEGACY) runCatching { if (nm.getNotificationChannel(id) != null) nm.deleteNotificationChannel(id) }
         nm.createNotificationChannel(NotificationChannel(CH_GEN, tr("Генерация ответа"), NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(CH_DONE, tr("Ответ готов"), NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(CH_DEV, tr("Запросы администратора"), NotificationManager.IMPORTANCE_HIGH))
-        val link = NotificationChannel(CH_LINK, tr("Связь с разработчиком"), NotificationManager.IMPORTANCE_MIN).apply {
+        val bg = NotificationChannel(CH_BG, tr("Фоновая работа"), NotificationManager.IMPORTANCE_NONE).apply {
             setShowBadge(false); enableVibration(false); setSound(null, null); lockscreenVisibility = Notification.VISIBILITY_SECRET
         }
-        nm.createNotificationChannel(link)
-        // фоновая работа: «тихий» канал (минимальная важность) и полностью скрытый (важность NONE)
-        val keep = NotificationChannel(CH_KEEP, tr("Фоновая работа"), NotificationManager.IMPORTANCE_MIN).apply {
-            setShowBadge(false); enableVibration(false); setSound(null, null); lockscreenVisibility = Notification.VISIBILITY_SECRET
-        }
-        nm.createNotificationChannel(keep)
-        val silent = NotificationChannel(CH_KEEP_SILENT, tr("Фоновая работа (без уведомления)"), NotificationManager.IMPORTANCE_NONE).apply {
-            setShowBadge(false); enableVibration(false); setSound(null, null); lockscreenVisibility = Notification.VISIBILITY_SECRET
-        }
-        nm.createNotificationChannel(silent)
+        nm.createNotificationChannel(bg)
     }
 
-    private fun open(ctx: Context): PendingIntent = PendingIntent.getActivity(
-        ctx, 0,
-        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
+    /** Служебное уведомление фонового сервиса: канал NONE + пустой текст — пользователю ничего не показывается. */
+    fun background(ctx: Context): Notification {
+        channels(ctx)
+        val open = PendingIntent.getActivity(
+            ctx, 4, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return NotificationCompat.Builder(ctx, CH_BG)
+            .setSmallIcon(R.drawable.ic_stat).setContentTitle("GlassTavern").setContentText("")
+            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setShowWhen(false)
+            .setContentIntent(open).setPriority(NotificationCompat.PRIORITY_MIN).build()
+    }
 
     fun generating(ctx: Context, text: String): Notification {
         channels(ctx)
@@ -123,65 +126,40 @@ class GenService : Service() {
 fun Notif.update(ctx: Context, title: String, text: String) = dev(ctx, title, text)
 
 /**
- * Фоновая связь с разработчиком (1.11.0): держит процесс живым, пока работает DevLinkHub (двери клиента и сессии администратора).
- * Тип specialUse: dataSync на Android 15 ограничен 6 часами в сутки. Панель Developer может быть закрыта.
+ * Совместимость: отдельного уведомления «Связь с разработчиком активна» больше нет.
+ * Вся фоновая работа (связь + тёплый процесс) идёт через [KeepService] со скрытым уведомлением.
  */
 class LinkService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Notif.channels(this)
-        val app = application as App
-        // без видимого уведомления, если выбран скрытый режим фоновой работы
-        val silent = runCatching { app.vm.data.bg.silent }.getOrDefault(true)
-        val ch = if (silent) Notif.CH_KEEP_SILENT else Notif.CH_LINK
-        val open = PendingIntent.getActivity(
-            this, 4, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = NotificationCompat.Builder(this, ch)
-            .setSmallIcon(R.drawable.ic_stat).setContentTitle("GlassTavern").setContentText(tr("Связь с разработчиком активна"))
-            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setContentIntent(open).setPriority(NotificationCompat.PRIORITY_MIN).build()
-        val ok = runCatching {
-            if (Build.VERSION.SDK_INT >= 34) ServiceCompat.startForeground(this, 5, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-            else startForeground(5, n)
-        }.isSuccess
-        runCatching { app.vm.link.start() }
-        if (!ok) stopSelf()
-        return START_STICKY
+        runCatching { (application as App).vm.link.start() }
+        KeepService.start(this)
+        stopSelf()
+        return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        fun start(ctx: Context) {
-            runCatching { androidx.core.content.ContextCompat.startForegroundService(ctx, Intent(ctx, LinkService::class.java)) }
-        }
+        fun start(ctx: Context) { KeepService.start(ctx) }
     }
 }
 
 /**
- * Фоновая работа приложения (1.13.0): держит процесс и VM в памяти, поэтому запуск мгновенный,
- * генерация и связь с разработчиком не обрываются после сворачивания.
- * Уведомление скрыто (канал важности NONE), если включено «без уведомления»; система всё равно
- * может показать приложение в списке работающих в фоне.
+ * Единственный фоновый сервис приложения (1.13.0+): держит процесс и VM в памяти (тёплый запуск,
+ * генерация и связь с разработчиком не обрываются) и поднимает хаб связи.
+ * Уведомление обязательно для foreground-сервиса, но оно полностью скрыто: канал важности NONE,
+ * пустой текст, без звука и значка. Отдельных «Связь с разработчиком активна» / «Приложение готово к работе» нет.
  */
 class KeepService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Notif.channels(this)
         val app = application as App
-        val cfg = runCatching { app.vm.data.bg }.getOrNull() ?: BgCfg()
-        val open = PendingIntent.getActivity(
-            this, 6, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = NotificationCompat.Builder(this, if (cfg.silent) Notif.CH_KEEP_SILENT else Notif.CH_KEEP)
-            .setSmallIcon(R.drawable.ic_stat).setContentTitle("GlassTavern").setContentText(tr("Приложение готово к работе"))
-            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setContentIntent(open).setPriority(NotificationCompat.PRIORITY_MIN).build()
+        val n = Notif.background(this)
         val ok = runCatching {
-            if (Build.VERSION.SDK_INT >= 34) ServiceCompat.startForeground(this, 6, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-            else startForeground(6, n)
+            if (Build.VERSION.SDK_INT >= 34) ServiceCompat.startForeground(this, 5, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            else startForeground(5, n)
         }.isSuccess
-        // тёплый процесс: сразу поднимаем связь (мост/LAN) и следим, чтобы хаб был запущен
-        runCatching { app.vm.linkEnsure() }
+        // тёплый процесс: сразу поднимаем хаб связи (мост/LAN/FTP); сам сервис больше ничего не запускает
+        runCatching { app.vm.link.start() }
         if (!ok) stopSelf()
         return START_STICKY
     }

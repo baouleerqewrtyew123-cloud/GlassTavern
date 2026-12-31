@@ -17,7 +17,8 @@ def main() -> int:
     if len(sys.argv) != 8:
         print(__doc__)
         return 2
-    ver, vc, size, sha, repo, tag, out = sys.argv[1:7] + (Path(sys.argv[7]),)
+    ver, vc, size, sha, repo, tag = sys.argv[1:7]
+    out = Path(sys.argv[7])
     out.mkdir(parents=True, exist_ok=True)
     base = f"https://github.com/{repo}/releases/download/{tag}"
 

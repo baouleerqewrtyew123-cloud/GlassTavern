@@ -29,6 +29,7 @@
 ### 🔋 Background work without a notification
 - "Always run in background" (Settings → Background & launch) keeps the process warm: instant launch, generation and the developer link never break after minimising.
 - The notification is hidden (importance NONE channel); Android may still list the app in the running-in-background screen.
+- The background "Developer link active" and "Ready to work" notifications are removed: the single background service uses a fully hidden channel (importance NONE), legacy channels are deleted on start.
 - With Trusted admin enabled, the client keeps the link alive in the background by itself.
 
 ### 🔗 Reliable client link (fixed)

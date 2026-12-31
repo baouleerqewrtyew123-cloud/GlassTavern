@@ -44,7 +44,7 @@ fun archLook(b: Look): Look = b.copy(
     barCompact = false, barLabels = true, dockAlpha = 0.05f, dockIndicator = 1,
 )
 
-const val APP_VERSION = "1.13.0"
+const val APP_VERSION = "1.13.1"
 
 /** Логотип Arch Linux (res/drawable-nodpi/arch_logo.png, прозрачный фон). */
 @Composable
