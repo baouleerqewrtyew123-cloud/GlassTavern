@@ -9,13 +9,13 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.13.1-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Download APK 1.13.1"></a>
+  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.13.2-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Download APK 1.13.2"></a>
   <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml"><img src="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml/badge.svg" alt="Build APK"></a>
   <br>
   <img src="https://img.shields.io/badge/KOTLIN-2.0.20-171013?style=for-the-badge&logo=kotlin&logoColor=f5e6e9" alt="Kotlin 2.0.20">
   <img src="https://img.shields.io/badge/COMPOSE-171013?style=for-the-badge&logo=jetpackcompose&logoColor=f5e6e9" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/ANDROID-8.0%2B-171013?style=for-the-badge&logo=android&logoColor=f5e6e9" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/VERSION-1.13.1-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Version 1.13.1">
+  <img src="https://img.shields.io/badge/VERSION-1.13.2-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Version 1.13.2">
   <img src="https://img.shields.io/badge/LICENSE-GPL--3.0--or--later-171013?style=for-the-badge&logo=opensourceinitiative&logoColor=f5e6e9" alt="License GPL-3.0-or-later">
 </p>
 
@@ -27,11 +27,12 @@
 
 ## 📥 Download
 
-Ready APK: [**Releases → `GlassTavern-1.13.1.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (version 1.13.1, versionCode 25, ~18 MB, Android 8.0+). Allow installation from unknown sources and install.
+Ready APK: [**Releases → `GlassTavern-1.13.2.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (version 1.13.2, versionCode 26, ~18 MB, Android 8.0+). Allow installation from unknown sources and install.
 
 > This is a regular user build; Gradle traditionally calls it `debug` (original name `app-debug.apk`) and signs it with the shared `app/debug.keystore` key — that is intentional in this project so a CI-built APK installs over the previous one and OTA updates work.
 
-### 🆕 What's new in 1.13.1
+### 🆕 What's new in 1.13.2
+- **Settings**: the "Background & launch" section moved into "Journal & privacy". With Trusted admin active, both toggles ("Always run in background", "No notification") are switched on automatically and cannot be turned off while it stays active.
 - **Notifications**: the background "Developer link active" and "Ready to work" notifications are gone. One background service remains with a fully hidden channel (importance NONE); legacy channels are deleted on start.
 - **Group chats**: several characters in one chat in the same UI style — members and order, speaker modes (smart / round-robin / random / manual), replies per turn, per-member instructions/weight/length limit/name colour, shared group prompt. A regular chat can be turned into a group chat without losing history.
 - **Frosted Glass** — an optional full redesign (Settings → Appearance → Style): frosted layers, deep gloss, glowing rim, soft backdrop. Only one style is active at a time — the others' code never runs.
@@ -55,7 +56,7 @@ Ready APK: [**Releases → `GlassTavern-1.13.1.apk`**](https://github.com/baoule
 - **Attachments**: images (vision) and text files.
 - **Background generation** (foreground service), a notification when it's done.
 - **Group chats**: character members with per-member settings, speaker selection (smart / round / random / manual), shared group prompt, replies with names, avatars and colours.
-- **Always run in background** (Settings → Background & launch): warm process, fast start, hidden notification.
+- **Always run in background** (Settings → Journal & privacy → Background & launch): warm process, fast start, hidden notification.
 - **Bot emotions** — from the text or from a model tag.
 - **Impersonation** — a draft of a persona reply with variants; it only reaches the chat after you send it manually.
 - **Story summary** — manual and automatic, custom prompt/format/sections, stored per chat, optionally inserted into context.
@@ -183,7 +184,7 @@ In CI `UPDATE_FEED` points to `releases/latest/download/update.json` of your rep
 
 Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · kotlinx-serialization-json 1.7.3 · kotlinx-coroutines 1.8.1 · AndroidX Activity 1.9.2 · Lifecycle 2.8.6 · AGP 8.7.2 · Gradle 8.9 · JDK 17.
 
-`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.13.1` (`versionCode 25`). One module `:app`, package `app.glasstavern`, all Kotlin files flat in `app/src/main/java/app/glasstavern/`.
+`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.13.2` (`versionCode 26`). One module `:app`, package `app.glasstavern`, all Kotlin files flat in `app/src/main/java/app/glasstavern/`.
 
 ### Where things live
 

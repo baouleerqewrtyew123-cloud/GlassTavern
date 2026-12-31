@@ -49,13 +49,6 @@ fun SettingsTab(nav: Nav) {
             item {
                 GButton("Синхронизация по FTP", { nav.push(ScFtp) }, Modifier.fillMaxWidth(), icon = Icons.Filled.Cloud)
             }
-            item {
-                SectionTitle("ФОН И ЗАПУСК")
-                val bg = vm.data.bg
-                GSwitch("Всегда работать в фоне", bg.always) { on -> vm.bgSet(on, bg.silent) }
-                GSwitch("Без уведомления", bg.silent) { on -> vm.bgSet(bg.always, on) }
-                Text("Приложение остаётся в памяти: запуск мгновенный, генерация и связь с разработчиком не обрываются после сворачивания. Уведомление скрыто; система может показывать приложение в списке работающих в фоне.", fontSize = 11.sp, color = LocalContentColor.current.copy(alpha = 0.55f))
-            }
             // «Журнал и приватность» и «Developer» появляются вместе, только при включённом Developer Mode
             if (vm.data.dev.unlocked || vm.devState.update != null) item {
                 GButton("Журнал и приватность", { nav.push(ScUserLog) }, Modifier.fillMaxWidth(), icon = Icons.Filled.Description)

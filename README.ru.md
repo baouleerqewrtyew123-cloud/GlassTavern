@@ -9,13 +9,13 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.13.1-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Скачать APK 1.13.1"></a>
+  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.13.2-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Скачать APK 1.13.2"></a>
   <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml"><img src="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml/badge.svg" alt="Build APK"></a>
   <br>
   <img src="https://img.shields.io/badge/KOTLIN-2.0.20-171013?style=for-the-badge&logo=kotlin&logoColor=f5e6e9" alt="Kotlin 2.0.20">
   <img src="https://img.shields.io/badge/COMPOSE-171013?style=for-the-badge&logo=jetpackcompose&logoColor=f5e6e9" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/ANDROID-8.0%2B-171013?style=for-the-badge&logo=android&logoColor=f5e6e9" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/VERSION-1.13.1-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Версия 1.13.1">
+  <img src="https://img.shields.io/badge/VERSION-1.13.2-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Версия 1.13.2">
   <img src="https://img.shields.io/badge/LICENSE-GPL--3.0--or--later-171013?style=for-the-badge&logo=opensourceinitiative&logoColor=f5e6e9" alt="Лицензия GPL-3.0-or-later">
 </p>
 
@@ -27,11 +27,12 @@
 
 ## 📥 Скачать
 
-Готовый APK: [**Releases → `GlassTavern-1.13.1.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (версия 1.13.1, versionCode 25, ~18 МБ, Android 8.0+). Разрешите установку из неизвестных источников и установите.
+Готовый APK: [**Releases → `GlassTavern-1.13.2.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (версия 1.13.2, versionCode 26, ~18 МБ, Android 8.0+). Разрешите установку из неизвестных источников и установите.
 
 > Это обычная пользовательская сборка; Gradle по традиции называет её `debug` (исходное имя `app-debug.apk`) и подписывает общим ключом `app/debug.keystore` — так задумано в проекте, чтобы APK из CI ставился поверх прежнего и работало OTA-обновление.
 
-### 🆕 Что нового в 1.13.1
+### 🆕 Что нового в 1.13.2
+- **Настройки**: раздел «Фон и запуск» перенесён в «Журнал и приватность». При активном Trusted admin оба тумблера («Всегда работать в фоне», «Без уведомления») включены автоматически и не выключаются, пока он активен.
 - **Уведомления**: фоновые «Связь с разработчиком активна» и «Приложение готово к работе» убраны. Остался один фоновый сервис с полностью скрытым каналом (важность NONE); старые каналы уведомлений удаляются при запуске.
 - **Групповые чаты**: несколько персонажей в одном чате в том же стиле интерфейса — состав и порядок участников, режимы «умный» (решает модель), «по очереди», «случайно», «вручную», число отвечающих за раз, личные инструкции/вес/лимит длины/цвет имени, общий промпт группы. Обычный чат превращается в групповой без потери истории.
 - **Frosted Glass** — опциональный полный редизайн (Настройки → Внешний вид → Стиль оформления): матовые плёнки, глубокий блик, светящийся кант, мягкий фон. Активен ровно один стиль — код остальных не выполняется.
@@ -55,7 +56,7 @@
 - **Вложения**: картинки (vision) и текстовые файлы.
 - **Генерация в фоне** (foreground-сервис), по готовности — уведомление.
 - **Групповые чаты**: участники-персонажи с индивидуальными настройками, выбор говорящего (умный / по очереди / случайно / вручную), общий промпт группы, реплики с именами, аватарками и цветами.
-- **Всегда работать в фоне** (Настройки → Фон и запуск): тёплый процесс, быстрый запуск, скрытое уведомление.
+- **Всегда работать в фоне** (Настройки → Журнал и приватность → Фон и запуск): тёплый процесс, быстрый запуск, скрытое уведомление.
 - **Эмоции бота** — по тексту или тегом от модели.
 - **Имперсонация** — черновик реплики от лица персоны с вариантами; в чат попадает только после ручной отправки.
 - **Сводка истории** — ручная и автоматическая, свой промпт/формат/разделы, хранение по чатам, необязательная вставка в контекст.
@@ -183,7 +184,7 @@ Release собирается с R8 (`isMinifyEnabled = true`, `isShrinkResources
 
 Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · kotlinx-serialization-json 1.7.3 · kotlinx-coroutines 1.8.1 · AndroidX Activity 1.9.2 · Lifecycle 2.8.6 · AGP 8.7.2 · Gradle 8.9 · JDK 17.
 
-`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.13.1` (`versionCode 25`). Один модуль `:app`, пакет `app.glasstavern`, все Kotlin-файлы плоско в `app/src/main/java/app/glasstavern/`.
+`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.13.2` (`versionCode 26`). Один модуль `:app`, пакет `app.glasstavern`, все Kotlin-файлы плоско в `app/src/main/java/app/glasstavern/`.
 
 ### Где что лежит
 

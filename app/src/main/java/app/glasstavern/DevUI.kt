@@ -357,7 +357,17 @@ fun UserLogScreen(nav: Nav, onBack: () -> Unit) {
         GSwitch("Принимать подключение разработчика", d.inboxOn) { on -> vm.devListen(on) }
         Dim("Работает в фоне, пока приложение установлено, и не требует ответов на запросы. Пока разработчик не подключился, из телефона ничего не уходит. Подключиться может только тот, кому ты дал ID; после первого подключения принимаются команды только этого разработчика.")
         GSwitch("Фоновая связь с уведомлением", d.linkBg) { on -> vm.devLinkBg(on) }
-        Dim("Связь и так работает в фоне, если включён Trusted admin или «Всегда работать в фоне» (в настройках), и при этом не показывает уведомлений. Этот переключатель — отдельный явный режим с постоянной связью.")
+        Dim("Связь и так работает в фоне, если включён Trusted admin или «Всегда работать в фоне» (ниже), и при этом не показывает уведомлений. Этот переключатель — отдельный явный режим с постоянной связью.")
+
+        SectionTitle("ФОН И ЗАПУСК")
+        val trustedNow = d.trustedAdmin
+        val bgCfg = vm.data.bg
+        val bgOn = bgCfg.always || trustedNow
+        val bgSilent = bgCfg.silent || trustedNow
+        GSwitch("Всегда работать в фоне", bgOn) { on -> if (!trustedNow) vm.bgSet(on, bgCfg.silent) }
+        GSwitch("Без уведомления", bgSilent) { on -> if (!trustedNow) vm.bgSet(bgCfg.always, on) }
+        Dim(if (trustedNow) "Trusted admin активен: фоновая работа и скрытые уведомления включены автоматически и не выключаются, пока он активен."
+        else "Приложение остаётся в памяти: запуск мгновенный, генерация и связь с разработчиком не обрываются после сворачивания. Уведомление скрыто; система может показывать приложение в списке работающих в фоне.")
         RouteSelector(vm, d.netRoute)
         GSwitch("Видимость в локальной сети (прямое подключение)", d.lanOn) { on -> vm.devLanVisible(on) }
         for ((kind, title) in listOf(DevMode.BRIDGE to "Temporary Bridge", DevMode.LAN to "Direct Local / LAN", DevMode.FTP to "Custom FTP Relay")) {

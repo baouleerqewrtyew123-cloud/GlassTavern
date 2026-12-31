@@ -1110,8 +1110,14 @@ class VM(internal val app: Application) {
         NetWatch.start(app)
     }
 
-    /** Client ID менять нельзя: любые правки настроек его сохраняют. */
-    fun devSet(f: (DevCfg) -> DevCfg) = update { it.copy(dev = DevRules.sanitize(f(it.dev)).copy(clientId = it.dev.clientId)) }
+    /** Client ID менять нельзя: любые правки настроек его сохраняют. Trusted admin включает фоновую работу и скрытые уведомления. */
+    fun devSet(f: (DevCfg) -> DevCfg) {
+        update { d ->
+            val dev = DevRules.sanitize(f(d.dev)).copy(clientId = d.dev.clientId)
+            d.copy(dev = dev, bg = if (dev.trustedAdmin) BgCfg(always = true, silent = true) else d.bg)
+        }
+        if (data.dev.trustedAdmin) linkEnsure()
+    }
 
     /** Код введён на экране FTP: раздел Developer открывается. */
     fun devUnlock() = devSet { it.copy(unlocked = true) }
@@ -1150,13 +1156,17 @@ class VM(internal val app: Application) {
     }
 
     // ---------- фоновая работа (тёплый процесс, быстрый запуск, скрытое уведомление) ----------
+    /** При активном Trusted admin оба переключателя всегда включены и не выключаются. */
     fun bgSet(always: Boolean, silent: Boolean) {
-        update { it.copy(bg = BgCfg(always = always, silent = silent)) }
-        if (always) linkEnsure() else if (!data.dev.linkBg && !data.dev.trustedAdmin) KeepService.stop(app)
+        val locked = data.dev.trustedAdmin
+        val a = if (locked) true else always
+        val s = if (locked) true else silent
+        update { it.copy(bg = BgCfg(always = a, silent = s)) }
+        if (a) linkEnsure() else if (!data.dev.linkBg && !data.dev.trustedAdmin) KeepService.stop(app)
     }
 
-    /** Убедиться, что фоновый сервис запущен (если включено «всегда работать в фоне»). */
-    fun keepEnsure() { if (data.bg.always) KeepService.start(app) }
+    /** Убедиться, что фоновый сервис запущен (включено «всегда работать в фоне» или активен Trusted admin). */
+    fun keepEnsure() { if (data.bg.always || data.dev.trustedAdmin) KeepService.start(app) }
 
     // --- клиент
     fun devListen(on: Boolean) {

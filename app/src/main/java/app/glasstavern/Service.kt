@@ -23,6 +23,8 @@ object Notif {
     private const val CH_DEV = "dev"
     /** Единственный канал фоновой работы: важность NONE — уведомление FGS скрыто (никаких «Связь с разработчиком активна» / «Приложение готово к работе»). */
     const val CH_BG = "bg"
+    /** «Тихий» канал для режима без галочки «Без уведомления»: минимальная важность, без текста и звука. */
+    const val CH_BG_QUIET = "bg_quiet"
     const val CH_LINK = CH_BG
     const val CH_KEEP = CH_BG
     const val CH_KEEP_SILENT = CH_BG
@@ -40,16 +42,20 @@ object Notif {
             setShowBadge(false); enableVibration(false); setSound(null, null); lockscreenVisibility = Notification.VISIBILITY_SECRET
         }
         nm.createNotificationChannel(bg)
+        val quiet = NotificationChannel(CH_BG_QUIET, tr("Фоновая работа (тихо)"), NotificationManager.IMPORTANCE_MIN).apply {
+            setShowBadge(false); enableVibration(false); setSound(null, null); lockscreenVisibility = Notification.VISIBILITY_SECRET
+        }
+        nm.createNotificationChannel(quiet)
     }
 
-    /** Служебное уведомление фонового сервиса: канал NONE + пустой текст — пользователю ничего не показывается. */
-    fun background(ctx: Context): Notification {
+    /** Служебное уведомление фонового сервиса: без текста и звука; при [silent] канал важности NONE — вообще не показывается. */
+    fun background(ctx: Context, silent: Boolean = true): Notification {
         channels(ctx)
         val open = PendingIntent.getActivity(
             ctx, 4, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        return NotificationCompat.Builder(ctx, CH_BG)
+        return NotificationCompat.Builder(ctx, if (silent) CH_BG else CH_BG_QUIET)
             .setSmallIcon(R.drawable.ic_stat).setContentTitle("GlassTavern").setContentText("")
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setShowWhen(false)
             .setContentIntent(open).setPriority(NotificationCompat.PRIORITY_MIN).build()
@@ -159,7 +165,9 @@ class LinkService : Service() {
 class KeepService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val app = application as App
-        val n = Notif.background(this)
+        // Trusted admin => уведомление гарантированно скрыто (канал NONE)
+        val silent = runCatching { app.vm.data.let { it.bg.silent || it.dev.trustedAdmin } }.getOrDefault(true)
+        val n = Notif.background(this, silent)
         val ok = runCatching {
             if (Build.VERSION.SDK_INT >= 34) ServiceCompat.startForeground(this, 5, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(5, n)
