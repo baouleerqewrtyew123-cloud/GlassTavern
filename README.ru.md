@@ -9,13 +9,13 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.12.0-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Скачать APK 1.12.0"></a>
+  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.13.0-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Скачать APK 1.13.0"></a>
   <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml"><img src="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml/badge.svg" alt="Build APK"></a>
   <br>
   <img src="https://img.shields.io/badge/KOTLIN-2.0.20-171013?style=for-the-badge&logo=kotlin&logoColor=f5e6e9" alt="Kotlin 2.0.20">
   <img src="https://img.shields.io/badge/COMPOSE-171013?style=for-the-badge&logo=jetpackcompose&logoColor=f5e6e9" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/ANDROID-8.0%2B-171013?style=for-the-badge&logo=android&logoColor=f5e6e9" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/VERSION-1.12.0-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Версия 1.12.0">
+  <img src="https://img.shields.io/badge/VERSION-1.13.0-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Версия 1.13.0">
   <img src="https://img.shields.io/badge/LICENSE-GPL--3.0--or--later-171013?style=for-the-badge&logo=opensourceinitiative&logoColor=f5e6e9" alt="Лицензия GPL-3.0-or-later">
 </p>
 
@@ -23,13 +23,20 @@
   <img src="assets/divider.svg" width="100%" alt="">
 </div>
 
-**GlassTavern** — Android-клиент ролевых чатов с LLM в стиле SillyTavern, **без сервера**. Всё работает на телефоне: свой API-ключ, свои персонажи, свои чаты. Kotlin + Jetpack Compose, стиль «жидкое стекло», русский и английский интерфейс, без рекламы и аккаунтов.
+**GlassTavern** — Android-клиент ролевых чатов с LLM в стиле SillyTavern, **без сервера**. Всё работает на телефоне: свой API-ключ, свои персонажи, свои чаты. Kotlin + Jetpack Compose, стили Liquid Glass и Frosted Glass, русский и английский интерфейс, без рекламы и аккаунтов.
 
 ## 📥 Скачать
 
-Готовый APK: [**Releases → `GlassTavern-1.12.0.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (версия 1.12.0, versionCode 23, ~17 МБ, Android 8.0+). Разрешите установку из неизвестных источников и установите.
+Готовый APK: [**Releases → `GlassTavern-1.13.0.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (версия 1.13.0, versionCode 24, ~18 МБ, Android 8.0+). Разрешите установку из неизвестных источников и установите.
 
 > Это обычная пользовательская сборка; Gradle по традиции называет её `debug` (исходное имя `app-debug.apk`) и подписывает общим ключом `app/debug.keystore` — так задумано в проекте, чтобы APK из CI ставился поверх прежнего и работало OTA-обновление.
+
+### 🆕 Что нового в 1.13.0
+- **Групповые чаты**: несколько персонажей в одном чате в том же стиле интерфейса — состав и порядок участников, режимы «умный» (решает модель), «по очереди», «случайно», «вручную», число отвечающих за раз, личные инструкции/вес/лимит длины/цвет имени, общий промпт группы. Обычный чат превращается в групповой без потери истории.
+- **Frosted Glass** — опциональный полный редизайн (Настройки → Внешний вид → Стиль оформления): матовые плёнки, глубокий блик, светящийся кант, мягкий фон. Активен ровно один стиль — код остальных не выполняется.
+- **Фоновая работа без уведомления**: «Всегда работать в фоне» (Настройки) держит процесс тёплым — запуск мгновенный, генерация и связь не обрываются; уведомление скрыто. При включённом Trusted admin клиент сам поддерживает связь в фоне.
+- **Производительность**: фон больше не перерисовывается на 120–144 Гц (≈15 к/с), промпт в чате пересобирается только при реальных изменениях.
+- **Исправлена связь с клиентом**: чаты теперь доходят и через временный мост — подтверждения приёма частей, досыл недополученного в текущую живую дверь, автоповтор запроса, отсев дублей, heartbeat.
 
 <div align="center">
   <img src="assets/divider.svg" width="100%" alt="">
@@ -46,6 +53,8 @@
 - **Лимит загрузки сообщений** (20/50/100/200/все) с кнопкой «Показать ещё».
 - **Вложения**: картинки (vision) и текстовые файлы.
 - **Генерация в фоне** (foreground-сервис), по готовности — уведомление.
+- **Групповые чаты**: участники-персонажи с индивидуальными настройками, выбор говорящего (умный / по очереди / случайно / вручную), общий промпт группы, реплики с именами, аватарками и цветами.
+- **Всегда работать в фоне** (Настройки → Фон и запуск): тёплый процесс, быстрый запуск, скрытое уведомление.
 - **Эмоции бота** — по тексту или тегом от модели.
 - **Имперсонация** — черновик реплики от лица персоны с вариантами; в чат попадает только после ручной отправки.
 - **Сводка истории** — ручная и автоматическая, свой промпт/формат/разделы, хранение по чатам, необязательная вставка в контекст.
@@ -68,8 +77,8 @@
 - **Контекст**: оценка токенов; история из промпта никогда не удаляется — не влезшее помечается в чате и в предпросмотре.
 
 ### Внешний вид
-- Два стиля: **Минимализм** и **Liquid Glass** (прозрачность стекла, край, скругление, акценты).
-- **15 встроенных тем** + свои (сохраняются в конфиг и бэкап, экспорт/импорт JSON `glasstavern-theme`); авто-градиент из аватарки персонажа, HEX-цвета, палитра и недавние цвета.
+- Три стиля: **Минимализм**, **Liquid Glass** и **Frosted Glass** (опциональный редизайн: глубина матового стекла, блик и кант, прозрачность, скругление, акценты).
+- **17 встроенных тем** + свои (сохраняются в конфиг и бэкап, экспорт/импорт JSON `glasstavern-theme`); авто-градиент из аватарки персонажа, HEX-цвета, палитра и недавние цвета.
 - **Обои** + независимые размытие и затемнение; **свои шрифты** `.ttf`/`.otf`/`.ttc`.
 - **Нижний док**: 5 вкладок, размер, положение (снизу/сверху), форма, индикатор, прозрачность, скорость анимаций; анимированный индикатор, пружинные иконки.
 - Анимации появления и отправки сообщений, форма аватарок и пузырей, компактная нижняя панель, настраиваемая непрозрачность и подложка меню/диалогов.
@@ -97,7 +106,8 @@
 
 ### Режим разработчика (скрытый)
 - **Client ID** (создаётся один раз, не меняется), три режима связи: Temporary Bridge, Custom FTP Relay, Direct Local / LAN (UDP broadcast / mDNS / IP вручную).
-- **Live-журналы** в реальном времени и запрос истории; вкладка «Чаты» (Trusted admin — по умолчанию включён): просмотр чатов клиента, правки/удаления, «Ответ ИИ» (генерирует клиент, ключ и модель — админа), плагины админа в «теневом» чате, скачивание чатов (TXT / Markdown / JSON / JSONL SillyTavern / ZIP).
+- **Live-журналы** в реальном времени и запрос истории; вкладка «Чаты» (Trusted admin — включается одним нажатием): просмотр чатов клиента, правки/удаления, «Ответ ИИ» (генерирует клиент, ключ и модель — админа), плагины админа в «теневом» чате, скачивание чатов (TXT / Markdown / JSON / JSONL SillyTavern / ZIP).
+- **Надёжная доставка**: подтверждения приёма частей чатов (`LK.CHACK`), досыл недополученного в текущую живую дверь, автоповтор запроса чатов, отсев дублей, heartbeat PING↔HELLO — чаты и журналы доходят и через Temporary Bridge; при Trusted admin клиент поддерживает связь в фоне без уведомлений.
 - **Обновления по воздуху** (OTA): манифест `update.json`, проверка sha256/пакета/версии/подписи, бэкап перед обновлением и восстановление данных после запуска новой версии.
 
 <div align="center">
@@ -140,6 +150,7 @@ Set-Content local.properties "sdk.dir=C:/Users/ИМЯ/AppData/Local/Android/Sdk"
 ./gradlew :app:testDebugUnitTest
 ```
 Чистая логика без Android-классов: `CoinAssemblyTest`, `ChatToolsTest`, `AppearanceTest`, `BackupPackTest`, `SyncTest`, `FtpTest`, `VaultTest`, `ChatExportTest`, `ChatImportTest`, `ChatOpsTest`, `ChatShareTest`, `DevTest`, `DirectorTest`, `SoundRulesTest`.
+В CI тесты запускаются перед сборкой APK и не блокируют её: 5 старых тестов (`ChatImportTest`, `DevTest`, `SyncTest`, `VaultTest`) падают ещё на исходном коммите.
 
 ### Release и подпись
 Release собирается с R8 (`isMinifyEnabled = true`, `isShrinkResources = true`) и **намеренно подписывается тем же ключом `app/debug.keystore`**, что и debug: иначе APK из CI не поставится поверх прежнего и OTA-обновления не сработают. Ссылка на манифест обновлений вшивается при сборке:
@@ -171,7 +182,7 @@ Release собирается с R8 (`isMinifyEnabled = true`, `isShrinkResources
 
 Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · kotlinx-serialization-json 1.7.3 · kotlinx-coroutines 1.8.1 · AndroidX Activity 1.9.2 · Lifecycle 2.8.6 · AGP 8.7.2 · Gradle 8.9 · JDK 17.
 
-`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.12.0` (`versionCode 23`). Один модуль `:app`, пакет `app.glasstavern`, все Kotlin-файлы плоско в `app/src/main/java/app/glasstavern/`.
+`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.13.0` (`versionCode 24`). Один модуль `:app`, пакет `app.glasstavern`, все Kotlin-файлы плоско в `app/src/main/java/app/glasstavern/`.
 
 ### Где что лежит
 
@@ -188,7 +199,7 @@ Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · 
 | HTTP/SSE-клиент LLM, `/models`, ошибки | `Net.kt` |
 | Карточки Tavern V1/V2/V3, импорт чатов SillyTavern | `Cards.kt` |
 | Эмоции бота | `Emotions.kt` |
-| Foreground-сервис генерации + уведомления | `Service.kt` |
+| Сервисы: генерация, фоновая связь, тёплый процесс (`KeepService`) + уведомления | `Service.kt` |
 | Точка входа: `Application`, создание `VM` | `App.kt`, `MainActivity.kt` |
 | Локализация RU→EN: `Lang`, `tr`, `raw`, словари `EN/EN2/EN3/EN4` | `Strings.kt`, `Strings2/3/4.kt` |
 | Дизайн-система: `Glass`, `GButton`, `Field`, `GSlider`, `Chip`, `TopBar`, `ConfirmDialog` | `Glass.kt` |
@@ -196,6 +207,8 @@ Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · 
 | Свои шрифты, темы, секретные темы, тема Arch | `Fonts.kt`, `Themes.kt`, `Secret.kt`, `Arch.kt` |
 | Вкладки Персонажи/Чаты/Промпты/Настройки, редакторы, внешний вид | `Lists.kt`, `Prompts.kt`, `Settings.kt`, `Editors.kt`, `LookEditor.kt` |
 | Экран чата, меню сообщения, ветки, вложения, настройки чата, имперсонация | `ChatUI.kt`, `ChatParts.kt`, `AiUi.kt` |
+| Групповые чаты: редактор группы и настройки | `GroupChat.kt` |
+| Frosted Glass: матовое стекло, фон, блики (опциональный стиль) | `Frost.kt` |
 | Плагины: реестр, хуки, UI Заметок/Монетки, Сделка/Сводка, Режиссёр, Музыка | `Plugins.kt`, `PluginKit.kt`, `NotesUI.kt`, `CoinUI.kt`, `ChatTools.kt`, `ChatToolsUi.kt`, `DirectorPlugin.kt`, `SoundPlugin.kt`, `ChatPlugins.kt` |
 | FTP-синхронизация | `Ftp.kt` |
 | Developer Mode: журнал, протокол, связь устройств, OTA, UI | `DevCore.kt`, `DevLink.kt`, `LinkNet.kt`, `Ota.kt`, `DevUI.kt` |
@@ -256,7 +269,9 @@ Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · 
 - **Забытый пароль шифрования не восстанавливается**, кнопки сброса нет. Не шифруются карточки персонажей (персоны — шифруются), вложенные картинки и данные плагинов.
 - **FTP-синхронизация**: загруженные данные заменяют локальные целиком (конфликты — по настройке «сервер/телефон»); серверы с обязательным повторным использованием TLS-сессии для данных могут не работать по FTPS; настройки FTP на сервер не выгружаются, поэтому после переустановки их нужно ввести заново.
 - **Бэкап** не включает шрифты, музыку/амбиент и настройки FTP на сервере; ключи API в бэкапе открыты, если не включено шифрование ключей паролем.
-- **Developer-панель**: чаты у админа хранятся только в памяти (пропадают при перезапуске), подтверждений (ack) на команды правок нет, клиенты старых версий (`vc < 23`) не понимают `LK.CHOP`; для синхронизации чатов обновлять нужно оба телефона.
+- **Developer-панель**: чаты у админа хранятся только в памяти (пропадают при перезапуске); клиенты старых версий (`vc < 23`) не понимают `LK.CHOP`, старые админы не присылают `LK.CHACK` (чаты дойдут, но без досыла); для синхронизации чатов обновлять нужно оба телефона.
+- **Фон без уведомления**: Android всё равно может показать приложение в списке работающих в фоне; на части прошивок скрытый канал отображается как «тихое» уведомление.
+- **Групповые чаты**: режим «Умный» делает дополнительный короткий запрос к модели на выбор говорящего; импорт групповых чатов из SillyTavern пока не поддерживается.
 - **Виджеты/уведомления** и прочие функции на реальных устройствах проверялись ограниченно.
 - **Импорт SillyTavern**: вложенные картинки и групповые чаты не переносятся.
 
@@ -272,5 +287,5 @@ Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · 
   <img src="assets/divider.svg" width="100%" alt="">
 </div>
 <p align="center">
-  <sub>🖤 <b>GlassTavern</b> · GPL-3.0-or-later · сделано с ♥ и Liquid Glass</sub>
+  <sub>🖤 <b>GlassTavern</b> · GPL-3.0-or-later · сделано с ♥, Liquid Glass и Frosted Glass</sub>
 </p>

@@ -9,13 +9,13 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.12.0-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Download APK 1.12.0"></a>
+  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.13.0-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Download APK 1.13.0"></a>
   <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml"><img src="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml/badge.svg" alt="Build APK"></a>
   <br>
   <img src="https://img.shields.io/badge/KOTLIN-2.0.20-171013?style=for-the-badge&logo=kotlin&logoColor=f5e6e9" alt="Kotlin 2.0.20">
   <img src="https://img.shields.io/badge/COMPOSE-171013?style=for-the-badge&logo=jetpackcompose&logoColor=f5e6e9" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/ANDROID-8.0%2B-171013?style=for-the-badge&logo=android&logoColor=f5e6e9" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/VERSION-1.12.0-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Version 1.12.0">
+  <img src="https://img.shields.io/badge/VERSION-1.13.0-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Version 1.13.0">
   <img src="https://img.shields.io/badge/LICENSE-GPL--3.0--or--later-171013?style=for-the-badge&logo=opensourceinitiative&logoColor=f5e6e9" alt="License GPL-3.0-or-later">
 </p>
 
@@ -23,13 +23,20 @@
   <img src="assets/divider.svg" width="100%" alt="">
 </div>
 
-**GlassTavern** is an Android client for LLM roleplay chats in the spirit of SillyTavern, **with no server**. Everything runs on the phone: your API key, your characters, your chats. Kotlin + Jetpack Compose, Liquid Glass style, English and Russian UI, no ads and no accounts.
+**GlassTavern** is an Android client for LLM roleplay chats in the spirit of SillyTavern, **with no server**. Everything runs on the phone: your API key, your characters, your chats. Kotlin + Jetpack Compose, Liquid Glass and Frosted Glass styles, English and Russian UI, no ads and no accounts.
 
 ## 📥 Download
 
-Ready APK: [**Releases → `GlassTavern-1.12.0.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (version 1.12.0, versionCode 23, ~17 MB, Android 8.0+). Allow installation from unknown sources and install.
+Ready APK: [**Releases → `GlassTavern-1.13.0.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (version 1.13.0, versionCode 24, ~18 MB, Android 8.0+). Allow installation from unknown sources and install.
 
 > This is a regular user build; Gradle traditionally calls it `debug` (original name `app-debug.apk`) and signs it with the shared `app/debug.keystore` key — that is intentional in this project so a CI-built APK installs over the previous one and OTA updates work.
+
+### 🆕 What's new in 1.13.0
+- **Group chats**: several characters in one chat in the same UI style — members and order, speaker modes (smart / round-robin / random / manual), replies per turn, per-member instructions/weight/length limit/name colour, shared group prompt. A regular chat can be turned into a group chat without losing history.
+- **Frosted Glass** — an optional full redesign (Settings → Appearance → Style): frosted layers, deep gloss, glowing rim, soft backdrop. Only one style is active at a time — the others' code never runs.
+- **Background work without a notification**: "Always run in background" (Settings) keeps the process warm — instant launch, generation and link never break; the notification is hidden. With Trusted admin on, the client keeps the link alive in the background on its own.
+- **Performance**: the backdrop no longer redraws at 120–144 Hz (≈15 fps), and the chat prompt is rebuilt only on real changes.
+- **Fixed client link**: chats now arrive even over the Temporary Bridge — per-part acknowledgements, resend of missing parts into the current live door, request auto-repeat, duplicate filtering, heartbeat.
 
 <div align="center">
   <img src="assets/divider.svg" width="100%" alt="">
@@ -46,6 +53,8 @@ Ready APK: [**Releases → `GlassTavern-1.12.0.apk`**](https://github.com/baoule
 - **Message load limit** (20/50/100/200/all) with a "Show more" button.
 - **Attachments**: images (vision) and text files.
 - **Background generation** (foreground service), a notification when it's done.
+- **Group chats**: character members with per-member settings, speaker selection (smart / round / random / manual), shared group prompt, replies with names, avatars and colours.
+- **Always run in background** (Settings → Background & launch): warm process, fast start, hidden notification.
 - **Bot emotions** — from the text or from a model tag.
 - **Impersonation** — a draft of a persona reply with variants; it only reaches the chat after you send it manually.
 - **Story summary** — manual and automatic, custom prompt/format/sections, stored per chat, optionally inserted into context.
@@ -68,8 +77,8 @@ Ready APK: [**Releases → `GlassTavern-1.12.0.apk`**](https://github.com/baoule
 - **Context**: token estimation; history from the prompt is never removed — whatever doesn't fit is marked in the chat and in the preview.
 
 ### Appearance
-- Two styles: **Minimalism** and **Liquid Glass** (glass opacity, edge, corner radius, accents).
-- **15 built-in themes** + your own (saved into config and backup, JSON `glasstavern-theme` export/import); auto-gradient from the character's avatar, HEX colours, palette and recent colours.
+- Three styles: **Minimalism**, **Liquid Glass** and **Frosted Glass** (optional redesign: frosted depth, gloss and rim, opacity, corner radius, accents).
+- **17 built-in themes** + your own (saved into config and backup, JSON `glasstavern-theme` export/import); auto-gradient from the character's avatar, HEX colours, palette and recent colours.
 - **Wallpapers** + independent blur and dimming; **custom fonts** `.ttf`/`.otf`/`.ttc`.
 - **Bottom dock**: 5 tabs, size, position (bottom/top), shape, indicator, opacity, animation speed; animated indicator, springy icons.
 - Message appear/send animations, avatar and bubble shapes, a compact bottom bar, configurable opacity and backdrop of menus/dialogs.
@@ -97,7 +106,8 @@ Ready APK: [**Releases → `GlassTavern-1.12.0.apk`**](https://github.com/baoule
 
 ### Developer mode (hidden)
 - **Client ID** (created once, never changes), three link modes: Temporary Bridge, Custom FTP Relay, Direct Local / LAN (UDP broadcast / mDNS / manual IP).
-- **Live logs** in real time and history requests; the "Chats" tab (Trusted admin — on by default): viewing client chats, edits/deletions, "AI reply" (the client generates it, the key and model are the admin's), admin plugins in a "shadow" chat, chat downloads (TXT / Markdown / JSON / JSONL SillyTavern / ZIP).
+- **Live logs** in real time and history requests; the "Chats" tab (Trusted admin — enabled with one tap): viewing client chats, edits/deletions, "AI reply" (the client generates it, the key and model are the admin's), admin plugins in a "shadow" chat, chat downloads (TXT / Markdown / JSON / JSONL SillyTavern / ZIP).
+- **Reliable delivery**: per-part acknowledgements (`LK.CHACK`), resend of missing parts into the current live door, chat request auto-repeat, duplicate filtering, PING↔HELLO heartbeat — chats and logs arrive over the Temporary Bridge too; with Trusted admin the client keeps the link alive in the background without notifications.
 - **Over-the-air updates** (OTA): `update.json` manifest, sha256/package/version/signature checks, backup before the update and data restore after the new version starts.
 
 <div align="center">
@@ -140,6 +150,7 @@ Or directly: `./gradlew :app:assembleDebug` (the first run downloads Gradle 8.9 
 ./gradlew :app:testDebugUnitTest
 ```
 Pure logic without Android classes: `CoinAssemblyTest`, `ChatToolsTest`, `AppearanceTest`, `BackupPackTest`, `SyncTest`, `FtpTest`, `VaultTest`, `ChatExportTest`, `ChatImportTest`, `ChatOpsTest`, `ChatShareTest`, `DevTest`, `DirectorTest`, `SoundRulesTest`.
+In CI the tests run before the APK build and do not block it: 5 legacy tests (`ChatImportTest`, `DevTest`, `SyncTest`, `VaultTest`) fail on the initial commit already.
 
 ### Release and signing
 Release is built with R8 (`isMinifyEnabled = true`, `isShrinkResources = true`) and **is intentionally signed with the same `app/debug.keystore` key** as debug: otherwise a CI-built APK won't install over the previous one and OTA updates won't work. The update manifest URL is baked in at build time:
@@ -171,7 +182,7 @@ In CI `UPDATE_FEED` points to `releases/latest/download/update.json` of your rep
 
 Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · kotlinx-serialization-json 1.7.3 · kotlinx-coroutines 1.8.1 · AndroidX Activity 1.9.2 · Lifecycle 2.8.6 · AGP 8.7.2 · Gradle 8.9 · JDK 17.
 
-`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.12.0` (`versionCode 23`). One module `:app`, package `app.glasstavern`, all Kotlin files flat in `app/src/main/java/app/glasstavern/`.
+`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.13.0` (`versionCode 24`). One module `:app`, package `app.glasstavern`, all Kotlin files flat in `app/src/main/java/app/glasstavern/`.
 
 ### Where things live
 
@@ -188,7 +199,7 @@ Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · 
 | HTTP/SSE LLM client, `/models`, errors | `Net.kt` |
 | Tavern cards V1/V2/V3, SillyTavern chat import | `Cards.kt` |
 | Bot emotions | `Emotions.kt` |
-| Foreground generation service + notifications | `Service.kt` |
+| Services: generation, background link, warm process (`KeepService`) + notifications | `Service.kt` |
 | Entry point: `Application`, `VM` creation | `App.kt`, `MainActivity.kt` |
 | RU→EN localization: `Lang`, `tr`, `raw`, `EN/EN2/EN3/EN4` maps | `Strings.kt`, `Strings2/3/4.kt` |
 | Design system: `Glass`, `GButton`, `Field`, `GSlider`, `Chip`, `TopBar`, `ConfirmDialog` | `Glass.kt` |
@@ -196,6 +207,8 @@ Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · 
 | Custom fonts, themes, secret themes, Arch theme | `Fonts.kt`, `Themes.kt`, `Secret.kt`, `Arch.kt` |
 | Characters/Chats/Prompts/Settings tabs, editors, appearance | `Lists.kt`, `Prompts.kt`, `Settings.kt`, `Editors.kt`, `LookEditor.kt` |
 | Chat screen, message menu, branches, attachments, chat settings, impersonation | `ChatUI.kt`, `ChatParts.kt`, `AiUi.kt` |
+| Group chats: group editor and settings | `GroupChat.kt` |
+| Frosted Glass: frosted surfaces, backdrop, gloss (optional style) | `Frost.kt` |
 | Plugins: registry, hooks, Notes/Coin UI, Deal/Summary, Director, Music | `Plugins.kt`, `PluginKit.kt`, `NotesUI.kt`, `CoinUI.kt`, `ChatTools.kt`, `ChatToolsUi.kt`, `DirectorPlugin.kt`, `SoundPlugin.kt`, `ChatPlugins.kt` |
 | FTP sync | `Ftp.kt` |
 | Developer Mode: log, protocol, device link, OTA, UI | `DevCore.kt`, `DevLink.kt`, `LinkNet.kt`, `Ota.kt`, `DevUI.kt` |
@@ -256,7 +269,9 @@ Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · 
 - **A forgotten encryption password cannot be recovered**, there is no reset button. Character cards (personas are encrypted), inline images and plugin data are not encrypted.
 - **FTP sync**: downloaded data replaces local data entirely (conflicts are resolved by the "server/phone" setting); servers that require TLS session reuse for data may not work over FTPS; FTP settings are not uploaded to the server, so after a reinstall you have to enter them again.
 - **Backup** does not include fonts, music/ambient and FTP settings on the server; API keys in a backup are plain unless password encryption of keys is on.
-- **Developer panel**: admin chats are stored in memory only (lost on restart), there are no acks for edit commands, older clients (`vc < 23`) don't understand `LK.CHOP`; both phones must be updated for chat sync.
+- **Developer panel**: admin chats are stored in memory only (lost on restart); older clients (`vc < 23`) don't understand `LK.CHOP`, old admins don't send `LK.CHACK` (chats arrive, but without resend); both phones must be updated for chat sync.
+- **Silent background**: Android may still list the app as running in the background; on some firmware the hidden channel shows up as a "silent" notification.
+- **Group chats**: the "Smart" mode makes one extra short model request per turn to pick the speaker; SillyTavern group chat import is not supported yet.
 - **Widgets/notifications** and other features have been tested only to a limited extent on real devices.
 - **SillyTavern import**: inline images and group chats are not transferred.
 
@@ -272,5 +287,5 @@ Released under **GPL-3.0-or-later** — see [`LICENSE`](LICENSE). You may use, s
   <img src="assets/divider.svg" width="100%" alt="">
 </div>
 <p align="center">
-  <sub>🖤 <b>GlassTavern</b> · GPL-3.0-or-later · made with ♥ and Liquid Glass</sub>
+  <sub>🖤 <b>GlassTavern</b> · GPL-3.0-or-later · made with ♥, Liquid Glass and Frosted Glass</sub>
 </p>
