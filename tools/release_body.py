@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""Сборка файлов релиза GlassTavern: update.json, локализованные заметки (EN — приоритетный, RU — вторым)
-и тело релиза с баннерами. Запускается из GitHub Actions; локально тоже работает.
+"""Сборка файлов релиза GlassTavern: update.json и тело релиза с баннерами и EN/RU заметками.
+
+ВНИМАНИЕ: в релиз кладём МИНИМУМ файлов — только APK и update.json (нужен приложению для OTA).
+Баннеры — это SVG в репозитории (assets/hero-*.svg, assets/features-*.svg), в теле релиза они
+подключены по прямым ссылкам на raw.githubusercontent.com, а не залиты ассетами.
+Локализация (README.en/ru, LOCALIZATION.md, заметки) тоже живёт в репозитории, ссылки — в теле релиза.
 
 Использование:
   python3 tools/release_body.py <version> <vc> <size> <sha256> <owner/repo> <tag> <out_dir>
@@ -10,7 +14,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ("README.en.md", "README.ru.md", "RELEASE-NOTES.en.md", "RELEASE-NOTES.ru.md")
 
 
 def main() -> int:
@@ -21,8 +24,10 @@ def main() -> int:
     out = Path(sys.argv[7])
     out.mkdir(parents=True, exist_ok=True)
     base = f"https://github.com/{repo}/releases/download/{tag}"
+    raw = f"https://raw.githubusercontent.com/{repo}/main"
+    web = f"https://github.com/{repo}"
 
-    # 1) манифест OTA
+    # 1) манифест OTA (единственный дополнительный файл в релизе — нужен приложению)
     info = {
         "version": ver,
         "vc": int(vc),
@@ -36,13 +41,13 @@ def main() -> int:
     }
     (out / "update.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 2) заметки и локализация
+    # 2) заметки EN (приоритет) и RU
     subs = {
         "@VERSION@": ver,
         "@VC@": vc,
         "@SIZE@": str(size),
         "@SHA@": sha,
-        "@REPO@": f"https://github.com/{repo}",
+        "@REPO@": web,
     }
 
     def render(text: str) -> str:
@@ -52,34 +57,35 @@ def main() -> int:
 
     en = render((ROOT / "release/RELEASE-NOTES.en.md").read_text(encoding="utf-8"))
     ru = render((ROOT / "release/RELEASE-NOTES.ru.md").read_text(encoding="utf-8"))
-    (out / "RELEASE-NOTES.en.md").write_text(en, encoding="utf-8")
-    (out / "RELEASE-NOTES.ru.md").write_text(ru, encoding="utf-8")
-    (out / "README.en.md").write_text(render((ROOT / "README.md").read_text(encoding="utf-8")), encoding="utf-8")
-    (out / "README.ru.md").write_text(render((ROOT / "README.ru.md").read_text(encoding="utf-8")), encoding="utf-8")
-    (out / "LOCALIZATION.md").write_text((ROOT / "LOCALIZATION.md").read_text(encoding="utf-8"), encoding="utf-8")
 
-    # 3) тело релиза: English first (primary), then Русский, with banners
+    # 3) тело релиза: баннеры по ссылкам из репозитория (не ассеты), English first, then Русский
     body = "\n".join([
-        f"![GlassTavern {ver} — English]({base}/hero-en.png)",
+        f"![GlassTavern {ver} — English]({raw}/assets/hero-en.svg)",
         "",
-        f"![GlassTavern {ver} — highlights (EN)]({base}/features-en.png)",
+        f"![GlassTavern {ver} — highlights (EN)]({raw}/assets/features-en.svg)",
         "",
         en,
         "---",
         "",
-        f"![GlassTavern {ver} — Русский]({base}/hero-ru.png)",
+        f"![GlassTavern {ver} — Русский]({raw}/assets/hero-ru.svg)",
         "",
-        f"![GlassTavern {ver} — что нового (RU)]({base}/features-ru.png)",
+        f"![GlassTavern {ver} — что нового (RU)]({raw}/assets/features-ru.svg)",
         "",
         ru,
         "---",
         "",
-        "<sub>EN is the primary language · приоритетный язык — английский · assets: "
-        + " · ".join(f"`{n}`" for n in (
-            f"GlassTavern-{ver}.apk", "SHA256SUMS.txt", "update.json",
-            "hero-en.png", "hero-ru.png", "features-en.png", "features-ru.png", *FILES, "LOCALIZATION.md",
-        ))
-        + "</sub>",
+        "## Files in this release / Файлы релиза",
+        "",
+        f"- **`GlassTavern-{ver}.apk`** — the app (install this) · приложение (ставить это)",
+        "- **`update.json`** — OTA manifest used by the in-app updater · манифест для обновления из приложения",
+        "",
+        f"SHA-256 of `GlassTavern-{ver}.apk`: `{sha}`",
+        "",
+        f"Docs · документация: [`README.en.md`]({web}/blob/main/README.md) · "
+        f"[`README.ru.md`]({web}/blob/main/README.ru.md) · "
+        f"[`LOCALIZATION.md`]({web}/blob/main/LOCALIZATION.md) · "
+        f"[Release notes EN]({web}/blob/main/release/RELEASE-NOTES.en.md) · "
+        f"[Release notes RU]({web}/blob/main/release/RELEASE-NOTES.ru.md)",
         "",
     ])
     (out / "body.md").write_text(body, encoding="utf-8")

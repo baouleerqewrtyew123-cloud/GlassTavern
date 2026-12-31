@@ -38,11 +38,9 @@
 - Подтверждения приёма частей (`LK.CHACK`), досыл недополученного в **текущее** живое соединение, автоповтор запроса, отсев дублей, heartbeat PING↔HELLO — чаты и журналы теперь доходят через Temporary Bridge так же надёжно, как по LAN.
 
 ## Локализация
-В приложении **English (приоритетный)** и **Русский**; переключение в Настройках → Язык (Авто / English / Русский) без перезапуска. В ассетах релиза: `README.en.md`, `README.ru.md`, `RELEASE-NOTES.en.md`, `RELEASE-NOTES.ru.md`, `LOCALIZATION.md`.
+В приложении **English (приоритетный)** и **Русский**; переключение в Настройках → Язык (Авто / English / Русский) без перезапуска. Документация и заметки лежат в репозитории: `README.md` (EN), `README.ru.md`, `LOCALIZATION.md`, `release/RELEASE-NOTES.*.md`.
 
-## Файлы релиза
-`GlassTavern-@VERSION@.apk` · `SHA256SUMS.txt` · `update.json` · `hero-en.png` · `hero-ru.png` · `features-en.png` · `features-ru.png` · `README.en.md` · `README.ru.md` · `RELEASE-NOTES.en.md` · `RELEASE-NOTES.ru.md` · `LOCALIZATION.md`
+## Файлы релиза (всего 2)
 
-**SHA-256** (`GlassTavern-@VERSION@.apk`): `@SHA@`
-
-**Полное описание:** [`README.ru.md`](@REPO@/blob/main/README.ru.md) · [`README.en.md`](@REPO@/blob/main/README.md)
+**`GlassTavern-@VERSION@.apk`** (ставить это) · **`update.json`** (манифест OTA).  
+Баннеры и локализованная документация лежат в репозитории (`assets/`, `README.md`, `README.ru.md`, `LOCALIZATION.md`, `release/`), на странице релиза они подключены ссылками.

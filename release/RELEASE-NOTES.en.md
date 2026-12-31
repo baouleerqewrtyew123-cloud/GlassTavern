@@ -38,11 +38,9 @@
 - Per-part acknowledgements (`LK.CHACK`), resend of missing parts into the **current** live connection, request auto-repeat, duplicate filtering, PING↔HELLO heartbeat — chats and logs now arrive over the Temporary Bridge as reliably as over LAN.
 
 ## Localization
-The app ships with **English (primary)** and **Русский**; switch in Settings → Language (Auto / English / Русский) without restart. Release assets include `README.en.md`, `README.ru.md`, `RELEASE-NOTES.en.md`, `RELEASE-NOTES.ru.md` and `LOCALIZATION.md`.
+The app ships with **English (primary)** and **Русский**; switch in Settings → Language (Auto / English / Русский) without restart. Docs live in the repository: `README.md` (EN), `README.ru.md`, `LOCALIZATION.md`, `release/RELEASE-NOTES.*.md`.
 
-## Assets
-`GlassTavern-@VERSION@.apk` · `SHA256SUMS.txt` · `update.json` · `hero-en.png` · `hero-ru.png` · `features-en.png` · `features-ru.png` · `README.en.md` · `README.ru.md` · `RELEASE-NOTES.en.md` · `RELEASE-NOTES.ru.md` · `LOCALIZATION.md`
+## Assets (2 files only)
 
-**SHA-256** (`GlassTavern-@VERSION@.apk`): `@SHA@`
-
-**Full description / Полное описание:** [`README.en.md`](@REPO@/blob/main/README.md) · [`README.ru.md`](@REPO@/blob/main/README.ru.md)
+**`GlassTavern-@VERSION@.apk`** (install this) · **`update.json`** (OTA manifest).  
+Banners and localized docs live in the repository (`assets/`, `README.en.md`, `README.ru.md`, `LOCALIZATION.md`, `release/`); this release page embeds them via links.
