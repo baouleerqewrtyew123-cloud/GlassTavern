@@ -581,12 +581,13 @@ class VM(internal val app: Application) {
             "Ты — режиссёр группового чата. По последним сообщениям реши, кто из участников ответит следующим. Ответь ТОЛЬКО одним именем из списка."
         }
         val eff = Eff(0.2, 1.0, 16, 4000, false, 0.0, 0.0)
+        val ask = listOf(
+            Msg("system", hint),
+            Msg("user", "Участники: " + names.joinToString(", ") + "\n\n" + recent + "\n\nКто отвечает следующим? Только имя."),
+        )
         val out = withContext(Dispatchers.IO) {
             runCatching {
-                Net.chat(prov.copy(model = c.model.ifBlank { prov.model }), eff, listOf(
-                    Msg("system", hint),
-                    Msg("user", "Участники: " + names.joinToString(", ") + "\n\n" + recent + "\n\nКто отвечает следующим? Только имя."),
-                ) { null }.toList().joinToString("")
+                Net.chat(prov.copy(model = c.model.ifBlank { prov.model }), eff, ask) { null }.toList().joinToString("")
             }.getOrNull()
         }.orEmpty()
         return pool.firstOrNull { out.contains(it.second.name, ignoreCase = true) }?.second
