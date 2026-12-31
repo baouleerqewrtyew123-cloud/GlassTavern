@@ -55,6 +55,12 @@ object Notif {
             .setContentIntent(open).setPriority(NotificationCompat.PRIORITY_MIN).build()
     }
 
+    private fun open(ctx: Context): PendingIntent = PendingIntent.getActivity(
+        ctx, 0,
+        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     fun generating(ctx: Context, text: String): Notification {
         channels(ctx)
         return NotificationCompat.Builder(ctx, CH_GEN)
