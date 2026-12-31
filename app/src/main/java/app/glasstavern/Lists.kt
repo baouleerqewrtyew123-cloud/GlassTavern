@@ -184,8 +184,9 @@ fun ChatsTab(nav: Nav) {
     val pickG = rememberVaultGate(pick)
     Column(Modifier.fillMaxSize()) {
         TopBar("Чаты")
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GButton("Импорт чата (SillyTavern)", pickG, Modifier.weight(1f), icon = Icons.Filled.Add)
+            GButton("Групповой чат", { nav.push(ScGroup("")) }, Modifier.weight(1f), primary = true, icon = Icons.Filled.Group)
         }
         if (vm.data.chats.isEmpty()) {
             Text("Чатов нет. Выбери персонажа на вкладке «Персонажи».", Modifier.padding(24.dp),
@@ -205,10 +206,11 @@ fun ChatsTab(nav: Nav) {
                                     Text("🔒 Зашифрованный чат", maxLines = 1, fontSize = 13.sp, color = LocalContentColor.current.copy(alpha = 0.65f))
                                     Text(raw(fmt.format(Date(chat.updated))), fontSize = 11.sp, color = LocalContentColor.current.copy(alpha = 0.45f))
                                 } else {
-                                    Text(raw(if (depth == 0) (ch?.name ?: chat.title) else chat.title), fontWeight = Semi, maxLines = 1)
+                                    val isGroup = chat.isGroupChat()
+                                    Text(raw(if (isGroup) chat.title else if (depth == 0) (ch?.name ?: chat.title) else chat.title), fontWeight = Semi, maxLines = 1)
                                     Text(raw(chat.messages.lastOrNull()?.text.orEmpty().ifBlank { "…" }), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         fontSize = 13.sp, color = LocalContentColor.current.copy(alpha = 0.65f))
-                                    Text("${chat.messages.size} сообщ. · ${fmt.format(Date(chat.updated))}", fontSize = 11.sp,
+                                    Text((if (isGroup) "Группа · ${chat.group.members.count { it.enabled }} · " else "") + "${chat.messages.size} сообщ. · ${fmt.format(Date(chat.updated))}", fontSize = 11.sp,
                                         color = LocalContentColor.current.copy(alpha = 0.45f))
                                 }
                             }

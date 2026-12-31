@@ -360,9 +360,10 @@ object LK {
     const val HELLO = "hello"; const val LOGS = "logs"; const val UPDSTATE = "updstate"; const val FGET = "fget"
     const val CHATS = "chats"; const val CHREQ = "chreq"   // вкладка «Чаты» (Trusted admin): запрос администратора / ответ клиента
     const val CHOP = "chop"                                // правка чата клиента из панели администратора (Trusted admin); ответ клиента — LK.CHATS с rid "ack:<chatId>"
+    const val CHACK = "chack"                              // подтверждение администратора: какая часть чатов дошла (надёжная доставка через мост)
     const val SUB = "sub"; const val UNSUB = "unsub"; const val PULL = "pull"; const val CONNECT = "connect"
     const val UPDATE = "update"; const val UNPAIR = "unpair"; const val PING = "ping"; const val FCHUNK = "fchunk"
-    val ADMIN = setOf(SUB, UNSUB, PULL, CONNECT, UPDATE, UNPAIR, PING, FCHUNK, CHREQ, CHOP)
+    val ADMIN = setOf(SUB, UNSUB, PULL, CONNECT, UPDATE, UNPAIR, PING, FCHUNK, CHREQ, CHOP, CHACK)
     val CLIENT = setOf(HELLO, LOGS, UPDSTATE, FGET, CHATS)
 }
 
@@ -377,6 +378,8 @@ object LK {
 // --- чаты для администратора (Trusted admin). Согласие = включённый пользователем Trusted admin; отдельных полей согласия нет.
 @Serializable data class ChatsReqBody(val rid: String)
 @Serializable data class ChatsBody(val rid: String, val idx: Int = 0, val n: Int = 1, val denied: Boolean = false, val text: String = "", val reason: String = "")
+/** Подтверждение приёма: [idx] — какая часть дошла; [done] = true — ответ собран полностью (или отказ). */
+@Serializable data class ChatsAckBody(val rid: String, val idx: Int = 0, val done: Boolean = false)
 @Serializable data class SharedMsg(val role: String, val text: String, val time: Long = 0, val num: Int = 0, val id: String = "")
 /** Правка чата клиента от администратора: [op] = add | edit | del | gen (сгенерировать ответ в этом чате). Сообщения опознаются по [mid]/[mids] (id сообщения), номера — только запасной вариант. */
 @Serializable data class ChatOpBody(
@@ -437,7 +440,7 @@ object ChatShare {
             val pe = d.personas.firstOrNull { it.id == c.personaId }
             SharedChat(
                 id = c.id, title = c.title,
-                character = ch?.name.orEmpty(), persona = pe?.name.orEmpty(),
+                character = if (c.group.members.isNotEmpty()) c.title else ch?.name.orEmpty(), persona = pe?.name.orEmpty(),
                 updated = c.updated,
                 messages = c.messages.takeLast(perChat).map { SharedMsg(it.role, it.text, it.time, it.num, it.id) },
                 characterId = c.characterId, personaId = c.personaId, parentId = c.parentId, branchFrom = c.branchFrom,
@@ -465,15 +468,18 @@ object ChatShare {
     /** Собирает куски ответа одного клиента в список чатов; null — ещё не все куски. */
     class Assembler {
         private val parts = HashMap<String, Array<String?>>()
-        fun reset() = parts.clear()
+        private val done = LinkedHashSet<String>()
+        fun reset() { parts.clear(); done.clear() }
         fun add(cid: String, b: ChatsBody): List<SharedChat>? {
             if (b.n < 1 || b.n > 4000 || b.idx !in 0 until b.n) return null
             val key = cid + "|" + b.rid
+            if (key in done) return null   // повтор уже собранного ответа (дубли из моста/LAN) — игнорируем
             val arr = parts.getOrPut(key) { arrayOfNulls(b.n) }
             if (arr.size != b.n) return null
             arr[b.idx] = b.text
             if (arr.any { it == null }) return null
             parts.remove(key)
+            done.add(key); if (done.size > 64) done.remove(done.first())
             return parse(arr.joinToString("") { it.orEmpty() })
         }
     }

@@ -131,9 +131,15 @@ fun LookEditor(onBack: () -> Unit) {
             Text("Фон не включает Liquid Glass — стиль панелей настраивается отдельно.", fontSize = 11.sp, color = LocalContentColor.current.copy(alpha = 0.55f))
         }
 
-        SectionTitle("LIQUID GLASS")
-        GSwitch("Liquid Glass", !l.minimal()) { upd(l.copy(style = if (it) "glass" else "minimal")) }
-        Text("Liquid Glass включается только здесь и не зависит от фона.", fontSize = 11.sp, color = LocalContentColor.current.copy(alpha = 0.55f))
+        SectionTitle("СТИЛЬ ОФОРМЛЕНИЯ")
+        Choice(listOf("Минимализм", "Liquid Glass", "Frosted Glass"), when (l.style) { "glass" -> 1; "frost" -> 2; else -> 0 }) {
+            upd(l.copy(style = listOf("minimal", "glass", "frost")[it]))
+        }
+        Text("Активен ровно один стиль: код остальных не выполняется, поэтому переключение ничего не утяжеляет. Frosted Glass — матовое стекло с глубоким бликом и мягкими пятнами фона.", fontSize = 11.sp, color = LocalContentColor.current.copy(alpha = 0.55f))
+        if (l.frost()) {
+            GSlider("Глубина матового стекла", l.frostDepth, 0f..1f, { upd(l.copy(frostDepth = it)) })
+            GSlider("Сила блика и канта", l.frostGlow, 0f..1f, { upd(l.copy(frostGlow = it)) })
+        }
         GSlider("Прозрачность стекла", l.glassAlpha, 0.02f..0.6f, { upd(l.copy(glassAlpha = it)) })
         GSlider("Непрозрачность меню и диалогов", l.sheetAlpha, 0.3f..1f, { upd(l.copy(sheetAlpha = it)) }, { "${(it * 100).toInt()}%" })
         GSwitch("Подложка меню в цвет акцента", l.sheetAccent) { upd(l.copy(sheetAccent = it)) }

@@ -206,6 +206,8 @@ data class Message(
     val role: String,                    // user | assistant
     val swipes: List<String>,
     val swipe: Int = 0,
+    /** групповой чат: id персонажа-автора реплики; пусто = characterId чата */
+    val speakerId: String = "",
     val attachments: List<Attachment> = emptyList(),
     val emotions: List<String> = emptyList(),   // эмоция на каждый свайп (по индексу)
     val time: Long = System.currentTimeMillis(),
@@ -253,12 +255,65 @@ data class Chat(
     val sealed: String = "",
     /** когда пользователь последний раз открывал этот чат (0 = не открывал); виден админу во вкладке «Чаты» */
     val seen: Long = 0L,
+    /** групповой чат: участники, режим выбора говорящего и оформление (пусто = обычный чат с одним персонажем) */
+    val group: GroupCfg = GroupCfg(),
+)
+
+/** Участник группового чата с индивидуальными настройками. */
+@Serializable
+data class GroupMember(
+    val characterId: String = "",
+    val enabled: Boolean = true,
+    /** вес при случайном выборе говорящего (0.05–5) */
+    val weight: Float = 1f,
+    /** личная инструкция: как этот персонаж ведёт себя именно в группе */
+    val instruction: String = "",
+    /** свой цвет имени (0 = из аватарки/акцента) */
+    val color: Long = 0L,
+    /** мягкий лимит длины реплики в символах (0 = без лимита) */
+    val maxChars: Int = 0,
+)
+
+/**
+ * Настройки группового чата. Режимы: smart (модель выбирает, кто говорит), round (по очереди),
+ * random (случайно с учётом веса), manual (говорящего выбирает пользователь).
+ */
+@Serializable
+data class GroupCfg(
+    val name: String = "",
+    val members: List<GroupMember> = emptyList(),
+    val mode: String = "smart",
+    /** сколько реплик участников звучит в ответ на одно сообщение пользователя */
+    val replyCount: Int = 1,
+    /** свой промпт выбора говорящего для режима smart (пусто = встроенный) */
+    val pickPrompt: String = "",
+    /** общий системный промпт группы (сцена, правила); макросы {{char}}/{{user}} поддерживаются */
+    val systemPrompt: String = "",
+    /** показывать имена участников над пузырями */
+    val showNames: Boolean = true,
+    /** брать цвет имени из аватарки участника */
+    val colorFromAvatar: Boolean = true,
+)
+
+/** Групповой чат: участники заданы, при этом characterId = первый участник (совместимость со старой логикой). */
+fun Chat.isGroupChat(): Boolean = group.members.isNotEmpty()
+
+@Serializable
+data class BgCfg(
+    /** держать процесс в фоне (тёплый запуск, связь и генерация не обрываются) */
+    val always: Boolean = true,
+    /** фоновый сервис без видимого уведомления (скрытый канал) */
+    val silent: Boolean = true,
 )
 
 @Serializable
 data class Look(
     val dark: Boolean = true,
-    val style: String = "minimal",       // "minimal" | "glass"
+    val style: String = "minimal",       // "minimal" | "glass" | "frost" (Frosted Glass)
+    /** Frosted Glass: глубина матовой плёнки (0–1) */
+    val frostDepth: Float = 0.6f,
+    /** Frosted Glass: сила верхнего блика и светящегося канта (0–1) */
+    val frostGlow: Float = 0.55f,
     val accent: Long = 0xFF7A8CFF,
     val accent2: Long = 0xFFD07AFF,
     val autoGradient: Boolean = true,    // цвета из аватарки персонажа
@@ -355,6 +410,7 @@ data class AppData(
     val secrets: List<String> = emptyList(),         // найденные секретные темы 1.9.4 (id из SecretThemes)
     val archUnlocked: Boolean = false,               // секретная тема Arch найдена: карточка появляется среди встроенных тем
     val dev: DevCfg = DevCfg(),                      // Developer Mode и User Logger (DevCore.kt); у каждого устройства свои, при синхронизации и импорте остаются локальные
+    val bg: BgCfg = BgCfg(),                         // фоновая работа (тёплый процесс, скрытое уведомление)
     val schema: Int = 2,                          // 3 = миграция старых данных, 4 = нумерация сообщений
 )
 

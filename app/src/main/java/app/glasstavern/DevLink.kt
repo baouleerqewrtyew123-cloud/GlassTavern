@@ -843,6 +843,7 @@ class DevLinkHub(private val vm: VM) {
             LK.PULL -> onPull(d, env)
             LK.CHREQ -> onChatsReq(d, env)
             LK.CHOP -> onChatOp(d, env)
+            LK.CHACK -> onChatsAck(env)
             LK.CONNECT -> onConnect(env)
             LK.UPDATE -> onUpdate(d, env)
             LK.UNPAIR -> onUnpair()
@@ -882,6 +883,16 @@ class DevLinkHub(private val vm: VM) {
         sendEvents(d, UserLog.readRange(p.fromTs, if (p.toTs <= 0) Long.MAX_VALUE else p.toTs).takeLast(cap), p.rid)
     }
 
+    // ---------- надёжная отправка чатов (Trusted admin) ----------
+    // Раньше: части уходили в захваченную «дверь» (d) и при переподключении моста/обрыве 429 терялись молча — чаты не доходили.
+    // Теперь: передача живёт, пока администратор не подтвердит каждую часть (LK.CHACK); дверь берётся текущая, недополученное до-сылается.
+    private class PartTx(val rid: String, val idx: Int, val n: Int, val body: String) { @Volatile var acked = false }
+    private class ChatTx(val rid: String, val kind: String, val parts: List<PartTx>) {
+        @Volatile var done = false
+        @Volatile var expires = System.currentTimeMillis() + 240_000L
+    }
+    private val chatTx = ConcurrentHashMap<String, ChatTx>()
+
     /**
      * Запрос чатов от администратора. Права проверяются в момент запроса по текущему состоянию (без кеша): Trusted admin включён
      * и запрос подписан закреплённым администратором. Иначе — отказ без содержимого.
@@ -897,20 +908,74 @@ class DevLinkHub(private val vm: VM) {
             sendClient(d, LK.CHATS, json.encodeToString(ChatsBody(p.rid, 0, 1, denied = true, reason = why)))
             return
         }
-        val bridge = d.kind == DevMode.BRIDGE
-        // отправка в фоне: блокирующие HTTP-запросы внутри потока чтения моста подвешивали приём команд, а сбой куска терял ответ молча
+        // тот же запрос мог прийти повторно (администратор повторяет, пока нет ответа): уже активную передачу продолжаем, не начиная заново
+        val prev = chatTx[p.rid]
+        if (prev != null && !prev.done && prev.kind == d.kind) return
+        prev?.done = true
+        val kind = d.kind
+        val bridge = kind == DevMode.BRIDGE
+        // отправка в фоне: блокирующие HTTP-запросы внутри потока чтения моста подвешивали приём команд
         scope.launch(Dispatchers.IO) {
-            val parts = ChatShare.split(ChatShare.encode(ChatShare.collect(vm.data, if (bridge) 40 else 400, if (bridge) 30 else 50, vm::avatarThumb, vm.openChatId)))
-            parts.forEachIndexed { i, t ->
-                val body = json.encodeToString(ChatsBody(p.rid, i, parts.size, false, t))
-                var ok = false; var a = 0
-                while (!ok && a < 4) {
-                    ok = runCatching { sendClient(d, LK.CHATS, body) }.isSuccess
-                    if (!ok) { a++; delay(1500L * a) }   // 429 у публичного ntfy и обрывы VPN — повторяем
-                }
-                if (!ok) { UserLog.log(LogT.DEV_REJECTED, "", "dev", "chats: часть ${i + 1}/${parts.size} не ушла"); return@launch }
+            runCatching {
+                val list = ChatShare.collect(vm.data, if (bridge) 40 else 400, if (bridge) 30 else 50, vm::avatarThumb, vm.openChatId)
+                val chunks = ChatShare.split(ChatShare.encode(list))
+                val parts = chunks.mapIndexed { i, t -> PartTx(p.rid, i, chunks.size, json.encodeToString(ChatsBody(p.rid, i, chunks.size, false, t))) }
+                val tx = ChatTx(p.rid, kind, parts)
+                chatTx[p.rid] = tx
+                runChatTx(tx)
             }
         }
+    }
+
+    /** Цикл доставки: шлём недополученные части в ТЕКУЩУЮ живую дверь и ждём подтверждений администратора. */
+    private suspend fun runChatTx(tx: ChatTx) {
+        try {
+            var round = 0
+            var acks = 0
+            while (!tx.done && System.currentTimeMillis() < tx.expires) {
+                val pending = tx.parts.filter { !it.acked }
+                if (pending.isEmpty()) { tx.done = true; break }
+                // если администратор ни разу не подтвердил и дверей нет — ждём появления двери, но не дольше срока
+                var sentAny = false
+                for (part in pending) {
+                    if (tx.done || System.currentTimeMillis() >= tx.expires) break
+                    var sent = false
+                    var a = 0
+                    while (!sent && a < 6 && !tx.done && System.currentTimeMillis() < tx.expires) {
+                        val door = doors[tx.kind]?.takeIf { it.up }
+                        if (door == null) { delay(900); a++; continue }
+
+                        sent = runCatching { sendClient(door, LK.CHATS, part.body) }.isSuccess
+                        if (!sent) { a++; delay(1200L * a) }
+                    }
+                    if (!sent) break
+                    sentAny = true
+                    if (tx.kind == DevMode.BRIDGE) delay(350)   // мягкий темп для моста: не упираться в 429
+                }
+                round++
+                if (tx.done) break
+                // ждём подтверждения: часть могла не дойти через мост — по таймауту дошлём
+                val waitUntil = System.currentTimeMillis() + 5000L
+                while (!tx.done && tx.parts.any { !it.acked } && System.currentTimeMillis() < waitUntil) {
+                    delay(200)
+                    acks = tx.parts.count { it.acked }
+                }
+                // старый администратор без подтверждений: 2 полных круга — и достаточно (дубли он отсеивает)
+                if (acks == 0 && round >= 2 && sentAny) break
+            }
+        } finally {
+            tx.done = true
+            if (chatTx[tx.rid] === tx) chatTx.remove(tx.rid)
+        }
+    }
+
+    /** Подтверждение администратора: какая часть дошла; done — ответ собран полностью. */
+    private fun onChatsAck(env: DevEnv) {
+        val a = runCatching { json.decodeFromString<ChatsAckBody>(env.body) }.getOrNull() ?: return
+        val tx = chatTx[a.rid] ?: return
+        if (a.done) { tx.done = true; return }
+        for (p in tx.parts) if (p.idx == a.idx) p.acked = true
+        if (tx.parts.all { it.acked }) tx.done = true
     }
 
     /**
@@ -926,22 +991,29 @@ class DevLinkHub(private val vm: VM) {
             UserLog.log(LogT.DEV_REJECTED, "", "dev", "chop: отказ ($why)")
             return
         }
+        val kind = d.kind
         main {
             val err = vm.applyAdminChatOp(b)
             // ответ ИИ: когда генерация закончится, шлём админу свежий чат (rid "ack:<chatId>")
-            if (b.op == "gen" && err.isEmpty()) scope.launch(Dispatchers.IO) { vm.awaitGen(b.chatId); sendChatAck(d, b.chatId) }
+            if (b.op == "gen" && err.isEmpty()) scope.launch(Dispatchers.IO) { vm.awaitGen(b.chatId); sendChatAck(kind, b.chatId) }
         }
     }
 
-    private suspend fun sendChatAck(d: Door, chatId: String) {
+    private suspend fun sendChatAck(prefer: String, chatId: String) {
         val c = vm.data.chats.firstOrNull { it.id == chatId } ?: return
-        val bridge = d.kind == DevMode.BRIDGE
+        val bridge = prefer == DevMode.BRIDGE
         val parts = ChatShare.split(ChatShare.encode(ChatShare.collect(vm.data.copy(chats = listOf(c)), if (bridge) 40 else 400, 1, openId = vm.openChatId)))
         parts.forEachIndexed { i, t ->
             val body = json.encodeToString(ChatsBody("ack:$chatId", i, parts.size, false, t))
             var ok = false; var a = 0
-            while (!ok && a < 4) { ok = runCatching { sendClient(d, LK.CHATS, body) }.isSuccess; if (!ok) { a++; delay(1500L * a) } }
+            while (!ok && a < 12) {
+                // текущая дверь (а не захваченная ранее): после переподключения моста отправка не пропадает
+                val door = doors[prefer]?.takeIf { it.up }
+                ok = door != null && runCatching { sendClient(door, LK.CHATS, body) }.isSuccess
+                if (!ok) { a++; delay(1500L * a) }
+            }
             if (!ok) return
+            if (bridge) delay(350)
         }
     }
 
@@ -983,6 +1055,8 @@ class DevLinkHub(private val vm: VM) {
         }
     }
 
+    private var lastBreathe = 0L
+
     private suspend fun flushLoop() {
         while (true) {
             delay(400)
@@ -993,6 +1067,13 @@ class DevLinkHub(private val vm: VM) {
                 if (now - d.lastFlush < period) continue
                 d.lastFlush = now
                 runCatching { flush(d) }
+            }
+            // Trusted admin: клиент сам «дышит» в фоне (короткий HELLO раз в 30 с), чтобы администратор мог подключиться
+            // к нему по любому методу в любой момент, даже если приложение свёрнуто. Уведомлений это не показывает.
+            val dev = vm.data.dev
+            if (dev.trustedAdmin && dev.inboxOn && dev.adminKey.isNotBlank() && now - lastBreathe > 30_000L) {
+                lastBreathe = now
+                for (d in doors.values) if (d.up) runCatching { replyHello(d) }
             }
         }
     }
@@ -1076,6 +1157,7 @@ class DevLinkHub(private val vm: VM) {
 
     private val sessions = ConcurrentHashMap<String, Sess>()
     private val dedup = ConcurrentHashMap<String, LiveDedup>()
+    private val adminSeen = ConcurrentHashMap<String, MutableSet<String>>()   // id кадров клиента: отсев дублей (LAN-рассылка на все соединения, повторы моста)
     private val announced = ConcurrentHashMap<String, Int>()
     private val uploaded = ConcurrentHashMap.newKeySet<String>()
     private val bridgeSince = ConcurrentHashMap<String, String>()
@@ -1145,6 +1227,14 @@ class DevLinkHub(private val vm: VM) {
                                 if (s.up) runCatching { t.send(sealCmd(cid, LK.SUB, subBody(cid), 10 * 60_000L)) }
                             }
                         }
+                        // Heartbeat: раз в 25 с лёгкий PING — соединение не засыпает, клиент отвечает HELLO без уведомлений,
+                        // а панель видит актуальный lastSeen. Никаких сообщений пользователю это не показывает.
+                        val beat = launch {
+                            while (true) {
+                                delay(25_000)
+                                if (s.up) runCatching { t.send(sealCmd(cid, LK.PING, "{}", 2 * 60_000L)) }
+                            }
+                        }
                         try {
                             blockingWithClose(t) {
                                 t.run(
@@ -1157,7 +1247,7 @@ class DevLinkHub(private val vm: VM) {
                                     onFrame = { b -> runCatching { onAdminFrame(cid, b) } },
                                 )
                             }
-                        } finally { renew.cancel() }
+                        } finally { renew.cancel(); beat.cancel() }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -1202,6 +1292,13 @@ class DevLinkHub(private val vm: VM) {
     private fun onAdminFrame(cid: String, bytes: ByteArray) {
         val env = LinkCodec.open(bytes, LinkCodec.key(cid)) ?: return
         val rec = vm.adminState.clients.firstOrNull { it.id == cid } ?: return
+        // один и тот же кадр может прийти дважды (LAN шлёт во все соединения, мост повторяет) — обрабатываем один раз
+        val ss = adminSeen.computeIfAbsent(cid) { java.util.Collections.synchronizedSet(LinkedHashSet<String>()) }
+        val fresh = synchronized(ss) {
+            if (!ss.add(env.id)) false
+            else { if (ss.size > 4000) runCatching { ss.iterator().let { it.next(); it.remove() } }; true }
+        }
+        if (!fresh) return
         val now = System.currentTimeMillis()
         val chk = DevProto.checkFromClient(env, cid, rec.pub, now)
         if (chk == DevProto.Check.KEY_MISMATCH) { mutClient(cid) { it.copy(keyChanged = true) }; return }
@@ -1265,12 +1362,20 @@ class DevLinkHub(private val vm: VM) {
         }
     }
 
-    /** Ответ клиента с чатами: принимается только при открытом разделе Developer. */
+    /** Ответ клиента с чатами: принимается только при открытом разделе Developer. Администратор подтверждает приём каждой части (LK.CHACK). */
     private fun onChats(cid: String, env: DevEnv) {
         val dev = vm.data.dev
         if (!dev.unlocked) return
         val b = runCatching { json.decodeFromString<ChatsBody>(env.body) }.getOrNull() ?: return
         main { vm.adminChatsReceive(cid, b) }
+        if (b.rid.startsWith("ack:")) return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                delay(120)   // даём главному потоку применить часть
+                val done = b.denied || vm.adminChats.got[cid] != null
+                adminSend(cid, LK.CHACK, json.encodeToString(ChatsAckBody(b.rid, b.idx, done)), 30 * 60_000L)
+            }
+        }
     }
 
     /** Счётчики живого потока попадают в состояние не чаще раза в 2 секунды (каждое событие — лишняя перерисовка и запись на диск). */

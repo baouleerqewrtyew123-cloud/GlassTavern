@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -49,15 +50,21 @@ class VM(internal val app: Application) {
     private var genToken = 0L                          // номер генерации: хвост старой не трогает состояние новой
     var error by mutableStateOf<String?>(null)
     private var job: Job? = null
+    /** групповой чат: идёт ход участников (между репликами genTarget уже пуст, но генерация ещё занята) */
+    var groupRunning by mutableStateOf(false); private set
+    /** кто из участников сейчас печатает (для индикатора в групповом чате) */
+    var typingId by mutableStateOf(""); private set
+    /** выбранный пользователем следующий говорящий (режим manual) */
+    var nextSpeakerId by mutableStateOf(""); private set
 
-    val generating get() = genTarget != null
+    val generating get() = genTarget != null || groupRunning
 
     /** Чат, открытый у пользователя прямо сейчас (null — ни один). Горячее состояние, в AppData не лежит. */
     var openChatId by mutableStateOf<String?>(null); private set
 
     private fun markSeen(id: String) = update { d -> d.copy(chats = d.chats.map { if (it.id == id && !it.locked) it.copy(seen = System.currentTimeMillis()) else it }) }
-    fun chatEntered(id: String) { openChatId = id; markSeen(id) }
-    fun chatLeft(id: String) { if (openChatId == id) { openChatId = null; markSeen(id) } }
+    fun chatEntered(id: String) { openChatId = id; nextSpeakerId = ""; markSeen(id) }
+    fun chatLeft(id: String) { if (openChatId == id) { openChatId = null; nextSpeakerId = ""; markSeen(id) } }
 
     /** Чтение-изменение-запись `data` и постановка записи на диск — одной операцией: из разных потоков порядок снимков не путается. */
     private val dataLock = Any()
@@ -322,7 +329,7 @@ class VM(internal val app: Application) {
         if (last.role == "assistant") generate(chatId, last.id) else generate(chatId, null)
     }
 
-    fun stop() { job?.cancel() }
+    fun stop() { job?.cancel(); if (groupRunning) { groupRunning = false; genChat = null; typingId = "" } }
 
     private fun startService() {
         runCatching { ContextCompat.startForegroundService(app, Intent(app, GenService::class.java)) }
@@ -343,10 +350,61 @@ class VM(internal val app: Application) {
 
     fun personaFor(c: Chat) = data.personas.firstOrNull { it.id == c.personaId } ?: shadowPersonas[c.personaId] ?: persona
 
+    // ---------- групповые чаты ----------
+    /** Автор реплики в чате: для группы — участник из speakerId, иначе основной персонаж. */
+    fun speakerOf(c: Chat, m: Message): Character? {
+        if (m.role != "assistant") return null
+        return character(m.speakerId.ifBlank { c.characterId }) ?: character(c.characterId)
+    }
+
+    /** Участники группы с настройками и карточками персонажей. */
+    fun groupMembers(c: Chat): List<Pair<GroupMember, Character>> =
+        c.group.members.mapNotNull { m -> character(m.characterId)?.let { m to it } }
+
+    /** Новый групповой чат из выбранных персонажей. Пусто = не создан (данные заперты или нет участников). */
+    fun newGroupChat(title: String, memberIds: List<String>): String {
+        if (dataLocked) return ""
+        val ids = memberIds.distinct().filter { character(it) != null }
+        if (ids.isEmpty()) return ""
+        val g = GroupCfg(name = title.trim().ifBlank { tr("Групповой чат") }, members = ids.map { GroupMember(characterId = it) })
+        val chat = Numbering.normalize(Chat(characterId = ids.first(), personaId = persona.id, title = g.name, group = g, created = System.currentTimeMillis()))
+        update { it.copy(chats = it.chats + chat) }
+        return chat.id
+    }
+
+    fun setNextSpeaker(id: String) { nextSpeakerId = id }
+
+    /** Превратить обычный чат в групповой (история и настройки сохраняются, первый участник — текущий персонаж). */
+    fun enableGroup(chatId: String) = chatSettings(chatId) { c ->
+        if (c.isGroupChat()) c else c.copy(group = GroupCfg(name = c.title.ifBlank { tr("Групповой чат") }, members = listOf(GroupMember(characterId = c.characterId))))
+    }
+
+    /** Инструкция группы для запроса: кто участники, за кого отвечает этот персонаж, личные правила участника. */
+    private fun groupPrompt(c: Chat, spk: Character): String {
+        val g = c.group
+        val user = personaFor(c)
+        val names = g.members.filter { it.enabled }.mapNotNull { character(it.characterId)?.name }
+        val sb = StringBuilder()
+        if (g.systemPrompt.isNotBlank()) sb.append(Prompt.macros(g.systemPrompt, spk, user)).append("\n\n")
+        sb.append("Групповой чат. Участники: ").append(names.joinToString(", ")).append(". ")
+        sb.append("Ты сейчас отвечаешь как ").append(spk.name).append(" — пиши только его реплику, ")
+        sb.append("не говори за ").append(user.name.ifBlank { "пользователя" }).append(" и за других участников. ")
+        sb.append("Реплики других участников помечены их именами. Без пересказа чужих слов. Отвечай на языке разговора.")
+        val m = g.members.firstOrNull { it.characterId == spk.id }
+        if (m != null) {
+            if (m.maxChars > 0) sb.append(" Постарайся уложиться примерно в ").append(m.maxChars).append(" символов.")
+            if (m.instruction.isNotBlank()) sb.append(" ").append(m.instruction.trim())
+        }
+        return sb.toString()
+    }
+
     /** Единая точка сборки запроса: используется генерацией, имперсонацией, предпросмотром и отчётом о контексте. */
-    fun assemble(chatId: String, impersonate: Boolean = false, upTo: Int? = null): Assembly? {
+    fun assemble(chatId: String, impersonate: Boolean = false, upTo: Int? = null, speakerId: String? = null): Assembly? {
         val c = chat(chatId) ?: return null
-        val ch = character(c.characterId) ?: return null
+        val lead = character(c.characterId) ?: return null
+        val grouped = c.isGroupChat()
+        // в групповом чате карточку, пресет и провайдера берём у того, кто сейчас отвечает
+        val ch = if (grouped && speakerId != null) character(speakerId) ?: lead else lead
         val look = data.look
         return Prompt.assemble(
             c, ch, personaFor(c), presetFor(ch), lorebook(ch.lorebookId),
@@ -354,25 +412,40 @@ class VM(internal val app: Application) {
             upTo ?: c.messages.size, look.showEmotions && look.emotionMode == 1 && !impersonate,
             if (impersonate) data.imp.prompt.ifBlank { DEFAULT_IMPERSONATION } else null,
             injects = if (impersonate) emptyList() else PluginHooks.injects(this, c, upTo ?: c.messages.size) + StoryPlugin.ctxInject(this, c, upTo ?: c.messages.size),
+            groupNote = if (grouped && !impersonate) groupPrompt(c, ch) else null,
+            speakerName = if (grouped) ({ m -> if (m.role == "assistant") speakerOf(c, m)?.name else personaFor(c).name }) else null,
         )
     }
 
     /** [asProv] — провайдер администратора (ответ из панели Developer): ключ и модель его, параметры генерации — как у этого пользователя. */
-    private fun generate(chatId: String, existing: String?, asProv: Provider? = null) {
-        val c = chat(chatId) ?: return
-        val ch = character(c.characterId) ?: return
-        val base = providerFor(c, ch)
+    private fun generate(chatId: String, existing: String?, asProv: Provider? = null, speakerId: String? = null) {
+        val c0 = chat(chatId) ?: return
+        if (c0.isGroupChat() && existing == null) { launchGroupTurn(chatId, asProv); return }
+        if (groupRunning) return
+        job = scope.launch {
+            val text = genOne(chatId, existing, asProv, speakerId)
+            finishTurn(chatId, text)
+        }
+    }
+
+    /** Одна реплика (один запрос к модели). Возвращает готовый текст (пусто при ошибке или остановке). */
+    private suspend fun genOne(chatId: String, existing: String?, asProv: Provider? = null, speakerId: String? = null): String {
+        val c = chat(chatId) ?: return ""
+        val chDefault = character(c.characterId) ?: return ""
+        val grouped = c.isGroupChat()
+        val who = if (grouped) character(speakerId ?: c.messages.firstOrNull { it.id == existing }?.speakerId?.ifBlank { c.characterId } ?: c.characterId) ?: chDefault else chDefault
+        val base = providerFor(c, who)
         val prov = asProv?.copy(gen = base.gen) ?: base
-        if (Vault.keysLocked(prov)) { error = tr("Ключ API зашифрован: введи пароль в настройках шифрования"); return }
-        val eff = Gen.resolve(presetFor(ch), prov, ch, c)
+        if (Vault.keysLocked(prov)) { error = tr("Ключ API зашифрован: введи пароль в настройках шифрования"); return "" }
+        val eff = Gen.resolve(presetFor(who), prov, who, c)
         val look = data.look
         val tagMode = look.showEmotions && look.emotionMode == 1
         val upTo = if (existing == null) c.messages.size else c.messages.indexOfFirst { it.id == existing }
-        val msgs = (assemble(chatId, false, upTo) ?: return).msgs
+        val msgs = (assemble(chatId, false, upTo, who.id) ?: return "").msgs
 
         val target: String
         if (existing == null) {
-            val m = Message(role = "assistant", swipes = listOf(""))
+            val m = Message(role = "assistant", swipes = listOf(""), speakerId = if (grouped) who.id else "")
             target = m.id
             chatUpdate(chatId) { Numbering.append(it, m) }
         } else {
@@ -389,59 +462,149 @@ class VM(internal val app: Application) {
         genSwipe = swipeIdx
         genTarget = target
         genChat = chatId
+        typingId = who.id
         startService()
-        job = scope.launch {
-            val sb = StringBuilder()
-            var last = 0L
-            var attempt = 0
-            UserLog.log(LogT.NET_CONNECT, chatId, "system", hostOf(prov.baseUrl) + " · " + prov.model)
-            while (true) {
-                try {
-                    Net.chat(prov, eff, msgs) { name -> imageDataUrl(name) }.collect {
-                        sb.append(it)
-                        val now = System.currentTimeMillis()
-                        if (now - last > 45 && genToken == token) { streamText = sb.toString(); last = now }
-                    }
-                    UserLog.log(LogT.NET_DISCONNECT, chatId, "system", "ok")
-                    break
-                } catch (e: CancellationException) {
-                    UserLog.log(LogT.NET_DISCONNECT, chatId, "system", "cancelled")
-                    break   // остановлено пользователем — оставляем что успело прийти
-                } catch (e: Throwable) {
-                    // автоповтор только для временных сбоев и только пока ничего не пришло
-                    if (sb.isEmpty() && attempt < 2 && Net.transient(e)) {
-                        attempt++
-                        UserLog.log(LogT.GEN_RETRY, chatId, "system", "$attempt: " + PluginHealth.sanitize(e.message ?: e.javaClass.simpleName))
-                        try { delay(1200L * attempt) } catch (c2: CancellationException) { break }
-                        continue
-                    }
-                    error = e.message ?: e.toString()
-                    UserLog.log(LogT.NET_ERROR, chatId, "system", PluginHealth.sanitize(e.message ?: e.javaClass.simpleName))
-                    break
+        val sb = StringBuilder()
+        var last = 0L
+        var attempt = 0
+        UserLog.log(LogT.NET_CONNECT, chatId, "system", hostOf(prov.baseUrl) + " · " + prov.model)
+        while (true) {
+            try {
+                Net.chat(prov, eff, msgs) { name -> imageDataUrl(name) }.collect {
+                    sb.append(it)
+                    val now = System.currentTimeMillis()
+                    if (now - last > 45 && genToken == token) { streamText = sb.toString(); last = now }
                 }
+                UserLog.log(LogT.NET_DISCONNECT, chatId, "system", "ok")
+                break
+            } catch (e: CancellationException) {
+                UserLog.log(LogT.NET_DISCONNECT, chatId, "system", "cancelled")
+                break   // остановлено пользователем — оставляем что успело прийти
+            } catch (e: Throwable) {
+                // автоповтор только для временных сбоев и только пока ничего не пришло
+                if (sb.isEmpty() && attempt < 2 && Net.transient(e)) {
+                    attempt++
+                    UserLog.log(LogT.GEN_RETRY, chatId, "system", "$attempt: " + PluginHealth.sanitize(e.message ?: e.javaClass.simpleName))
+                    try { delay(1200L * attempt) } catch (c2: CancellationException) { break }
+                    continue
+                }
+                error = e.message ?: e.toString()
+                UserLog.log(LogT.NET_ERROR, chatId, "system", PluginHealth.sanitize(e.message ?: e.javaClass.simpleName))
+                break
             }
-            val raw = sb.toString().trim()
-            val (clean, tagged) = if (tagMode) Emotions.extract(raw) else raw to ""
-            val emo = tagged.ifBlank { Emotions.detect(clean) }
-            commit(chatId, target, swipeIdx, clean, emo)
-            if (clean.isNotBlank() && error == null) logMsg(LogT.MSG_RECV, chatId, clean)
-            if (genToken == token) {   // стирание или новая генерация уже заняли состояние: не затираем его
-                genTarget = null
-                genChat = null
-                genSwipe = -1
-                streamText = ""
-                stopService()
-            }
-            val gone = chat(chatId) == null   // чат стёрт по секретному коду: никаких сводок и уведомлений с его текстом
-            if (clean.isNotBlank() && error == null && !gone) StoryPlugin.maybeAuto(this@VM, chatId)
-            // текст ответа защищённого чата не должен попадать в шторку уведомлений
-            val prot = chat(chatId)?.let { Vault.isProtected(data, it) } == true
-            if (!(app as App).foreground && !gone) {
-                if (clean.isNotBlank()) Notif.done(app, if (prot) "GlassTavern" else ch.name, if (prot) tr("Ответ готов") else clean)
-                else error?.let { Notif.done(app, tr("Ошибка генерации"), it) }
-            }
-            if (lockPending) vaultLock()
         }
+        val raw = sb.toString().trim()
+        val (clean, tagged) = if (tagMode) Emotions.extract(raw) else raw to ""
+        val emo = tagged.ifBlank { Emotions.detect(clean) }
+        commit(chatId, target, swipeIdx, clean, emo)
+        if (clean.isNotBlank() && error == null) logMsg(LogT.MSG_RECV, chatId, clean)
+        if (genToken == token) {   // стирание или новая генерация уже заняли состояние: не затираем его
+            genTarget = null
+            genSwipe = -1
+            streamText = ""
+            typingId = ""
+            if (!groupRunning) genChat = null
+        }
+        return clean
+    }
+
+    /** Ход группового чата: несколько участников отвечают подряд (по режиму выбора говорящего). */
+    private fun launchGroupTurn(chatId: String, asProv: Provider? = null) {
+        if (generating) return
+        job?.cancel()
+        groupRunning = true
+        genChat = chatId
+        job = scope.launch {
+            var lastText = ""
+            try {
+                val count = chat(chatId)?.group?.replyCount?.coerceIn(1, 8) ?: 1
+                var i = 0
+                while (i < count) {
+                    val c = chat(chatId) ?: break
+                    if (!c.isGroupChat()) break
+                    if (error != null) break
+                    val lastSpk = c.messages.lastOrNull { it.role == "assistant" }?.speakerId?.ifBlank { c.characterId }.orEmpty()
+                    val spk = chooseGroupSpeaker(chatId, c, lastSpk) ?: break
+                    if (i > 0) delay(420)
+                    nextSpeakerId = ""
+                    val text = genOne(chatId, null, asProv, spk.id)
+                    if (text.isNotBlank()) lastText = text
+                    if (error != null || text.isBlank()) break
+                    i++
+                }
+            } finally {
+                groupRunning = false
+                genChat = null
+                typingId = ""
+                finishTurn(chatId, lastText)
+            }
+        }
+    }
+
+    /** Кто отвечает следующим: smart (решает модель), round (по очереди), random (вес), manual (выбор пользователя). */
+    private suspend fun chooseGroupSpeaker(chatId: String, c: Chat, lastSpeaker: String): Character? {
+        val members = c.group.members.filter { it.enabled }.mapNotNull { m -> character(m.characterId)?.let { m to it } }
+        if (members.isEmpty()) return null
+        val pool = members.filter { it.second.id != lastSpeaker }.ifEmpty { members }
+        fun byRound(): Character? {
+            val order = c.group.members.filter { it.enabled }.map { it.characterId }
+            val idx = order.indexOf(lastSpeaker)
+            val seq = if (idx < 0) order else order.drop(idx + 1) + order.take(idx + 1)
+            return seq.mapNotNull { character(it) }.firstOrNull { it.id != lastSpeaker } ?: pool.first().second
+        }
+        return when (c.group.mode) {
+            "manual" -> nextSpeakerId.takeIf { it.isNotBlank() }?.let { character(it) } ?: byRound()
+            "round" -> byRound()
+            "random" -> {
+                val total = pool.sumOf { it.first.weight.coerceAtLeast(0.05f).toDouble() }
+                var r = Math.random() * total
+                var pick = pool.last().second
+                for (p in pool) { r -= p.first.weight.coerceAtLeast(0.05f); if (r <= 0.0) { pick = p.second; break } }
+                pick
+            }
+            else -> smartSpeaker(c, pool) ?: byRound()
+        }
+    }
+
+    /** «Умный» выбор говорящего: короткий запрос к модели. При сбое возвращается null — тогда отвечает следующий по очереди. */
+    private suspend fun smartSpeaker(c: Chat, pool: List<Pair<GroupMember, Character>>): Character? {
+        val lead = character(c.characterId) ?: return null
+        val prov = providerFor(c, lead)
+        if (Vault.keysLocked(prov)) return null
+        val names = pool.map { it.second.name }
+        val user = personaFor(c)
+        val recent = c.messages.takeLast(10).joinToString("\n") { m ->
+            val who = if (m.role == "user") user.name else speakerOf(c, m)?.name ?: "?"
+            "$who: ${m.text.take(240)}"
+        }
+        val hint = c.group.pickPrompt.ifBlank {
+            "Ты — режиссёр группового чата. По последним сообщениям реши, кто из участников ответит следующим. Ответь ТОЛЬКО одним именем из списка."
+        }
+        val eff = Eff(0.2, 1.0, 16, 4000, false, 0.0, 0.0)
+        val out = withContext(Dispatchers.IO) {
+            runCatching {
+                Net.chat(prov.copy(model = c.model.ifBlank { prov.model }), eff, listOf(
+                    Msg("system", hint),
+                    Msg("user", "Участники: " + names.joinToString(", ") + "\n\n" + recent + "\n\nКто отвечает следующим? Только имя."),
+                ) { null }.toList().joinToString("")
+            }.getOrNull()
+        }.orEmpty()
+        return pool.firstOrNull { out.contains(it.second.name, ignoreCase = true) }?.second
+    }
+
+    /** Завершение хода: сводка истории, уведомление (если приложение в фоне) и отложенная блокировка хранилища. */
+    private fun finishTurn(chatId: String, lastText: String = "") {
+        val clean = lastText.ifBlank { chat(chatId)?.messages?.lastOrNull { it.role == "assistant" }?.text.orEmpty() }
+        val ch = chat(chatId)?.let { c -> character(c.characterId) }
+        val gone = chat(chatId) == null   // чат стёрт по секретному коду: никаких сводок и уведомлений с его текстом
+        if (clean.isNotBlank() && error == null && !gone) StoryPlugin.maybeAuto(this@VM, chatId)
+        // текст ответа защищённого чата не должен попадать в шторку уведомлений
+        val prot = chat(chatId)?.let { Vault.isProtected(data, it) } == true
+        if (!(app as App).foreground && !gone) {
+            if (clean.isNotBlank()) Notif.done(app, if (prot) "GlassTavern" else ch?.name.orEmpty().ifBlank { "GlassTavern" }, if (prot) tr("Ответ готов") else clean)
+            else error?.let { Notif.done(app, tr("Ошибка генерации"), it) }
+        }
+        if (lockPending) vaultLock()
     }
 
     /** Повтор после ошибки: неудачная пустая реплика уже убрана, поэтому это обычная регенерация. */
@@ -818,6 +981,7 @@ class VM(internal val app: Application) {
 
     fun onAppStart() {
         UserLog.log(LogT.APP_START)
+        keepEnsure()
         linkEnsure()
         ftpAuto()
         val v = data.vault
@@ -979,8 +1143,19 @@ class VM(internal val app: Application) {
     /** Запустить фоновую связь: хаб и сервис переднего плана (сервис нужен, чтобы система не усыпляла процесс). */
     fun linkEnsure() {
         link.start()
-        if (data.dev.linkBg && (data.dev.inboxOn || adminState.clients.any { it.watch })) LinkService.start(app)
+        // связь держится в фоне, если включена фоновая связь, Trusted admin или постоянная фоновая работа приложения
+        val bgLink = data.dev.linkBg || data.dev.trustedAdmin || data.bg.always
+        if (bgLink && (data.dev.inboxOn || adminState.clients.any { it.watch })) LinkService.start(app)
     }
+
+    // ---------- фоновая работа (тёплый процесс, быстрый запуск, скрытое уведомление) ----------
+    fun bgSet(always: Boolean, silent: Boolean) {
+        update { it.copy(bg = BgCfg(always = always, silent = silent)) }
+        if (always) { KeepService.start(app); linkEnsure() } else KeepService.stop(app)
+    }
+
+    /** Убедиться, что фоновый сервис запущен (если включено «всегда работать в фоне»). */
+    fun keepEnsure() { if (data.bg.always) KeepService.start(app) }
 
     // --- клиент
     fun devListen(on: Boolean) {
@@ -1297,6 +1472,18 @@ class VM(internal val app: Application) {
             val err = res.values.firstNotNullOfOrNull { it.exceptionOrNull() }
             adminStatus = tr("Запрос отправлен") + ": $ok/${ids.size}" + (err?.let { " · " + devExplain(it) } ?: "") +
                 (if (old.isNotEmpty()) " · " + tr("у клиента старая версия приложения (нужна 1.11.2+), обнови её") else "")
+            // Автоповтор: мост может потерять команду или переподключиться — шлём запрос заново, пока клиент не ответил.
+            var attempt = 0
+            while (attempt < 8 && adminChats.rid == rid) {
+                delay(6000)
+                if (adminChats.rid != rid || !adminChatsAllowed()) break
+                val v = adminChats
+                val pending = ids.filter { v.got[it] == null && it !in v.denied }
+                if (pending.isEmpty()) break
+                attempt++
+                withContext(Dispatchers.IO) { pending.forEach { id -> runCatching { link.adminChatsReq(id, rid) } } }
+                adminStatus = tr("Запрос чатов…") + " · " + tr("повтор") + " $attempt"
+            }
         }
     }
 

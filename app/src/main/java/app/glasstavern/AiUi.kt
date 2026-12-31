@@ -92,12 +92,21 @@ fun ChatSettingsScreen(chatId: String, nav: Nav, onBack: () -> Unit) {
     val ch = chat?.let { vm.character(it.characterId) }
     if (chat == null || ch == null) { LaunchedEffect(Unit) { onBack() }; return }
     fun upd(f: (Chat) -> Chat) = vm.chatSettings(chatId, f)
-    val asm = remember(vm.data, chatId) { vm.assemble(chatId) }
+    val asm = remember(chatId, chat.messages, chat.note, chat.gen, chat.model, chat.providerId, chat.group, ch,
+        vm.data.note, vm.data.look.showEmotions, vm.data.look.emotionMode, vm.data.plugins) { vm.assemble(chatId) }
     Page("Настройки чата", onBack) {
         SectionTitle("СТАТИСТИКА РАЗГОВОРА")
         ConversationStatsCard(chat)
         if (vm.pluginEnabled(StoryPlugin.ID)) GButton("Сводка истории", { nav.push(ScSummary(chatId)) }, Modifier.fillMaxWidth().padding(top = 6.dp), icon = Icons.Filled.Description)
         ChatProtectBlock(chat, nav)
+        SectionTitle("ГРУППОВОЙ ЧАТ")
+        if (chat.isGroupChat()) {
+            Hint("Участников: ${chat.group.members.count { it.enabled }} · режим: ${vm.groupMembers(chat).size} в группе")
+            GButton("Настройки группы", { nav.push(ScGroup(chatId)) }, Modifier.fillMaxWidth(), primary = true, icon = Icons.Filled.Group)
+        } else {
+            Hint("Этот чат ведёт один персонаж. Можно добавить участников: история и настройки сохранятся, а отвечать будет выбранный в группе персонаж.")
+            GButton("Сделать групповым чатом", { vm.enableGroup(chatId); nav.push(ScGroup(chatId)) }, Modifier.fillMaxWidth(), icon = Icons.Filled.Group)
+        }
         SectionTitle("ПЕРСОНА В ЭТОМ ЧАТЕ")
         ChipRow { vm.data.personas.forEach { p -> Chip(raw(p.shown()), vm.personaFor(chat).id == p.id) { upd { it.copy(personaId = p.id) } } } }
         Hint("Смена персоны не затрагивает историю сообщений.")

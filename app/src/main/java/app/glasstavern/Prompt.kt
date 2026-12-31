@@ -86,6 +86,10 @@ object Prompt {
         chat: Chat, ch: Character, user: Persona, preset: Preset, book: Lorebook?, eff: Eff, globalNote: AuthorNote,
         upTo: Int = chat.messages.size, emotionTag: Boolean = false, impersonate: String? = null,
         injects: List<CtxInject> = emptyList(),
+        /** групповой чат: общая инструкция группы (кто участники, за кого отвечает эта реплика) */
+        groupNote: String? = null,
+        /** групповой чат: имя автора сообщения (чужие реплики уходят с префиксом имени и ролью user) */
+        speakerName: ((Message) -> String?)? = null,
     ): Assembly {
         fun mac(s: String) = macros(s, ch, user)
         fun wrap(b: PromptBlock, value: String): String? {
@@ -134,6 +138,9 @@ object Prompt {
             notes.add(NoteUse(x.label, AuthorNote(enabled = true, text = t, position = 1, depth = x.depth, role = x.role), t))
         }
 
+        // инструкция группового чата идёт сразу после основного промпта
+        if (!groupNote.isNullOrBlank()) addPart("Группа", "system", mac(groupNote), 100)
+
         for (b in preset.blocks) {
             if (!b.enabled) { trace.add(TraceItem(b.name, b.role, 0, 0, "off")); continue }
             val p = b.prio()
@@ -173,7 +180,14 @@ object Prompt {
         val visible = chat.messages.withIndex().take(upTo).filter { (_, m) ->
             m.text.isNotBlank() || m.attachments.any { (it.kind == "image" && it.file.isNotBlank()) || (it.kind == "file" && it.text.isNotBlank()) }
         }
-        val lastTok = visible.lastOrNull()?.let { Tok.est(withFiles(mac(it.value.text), it.value)) } ?: 0
+        // в групповом чате чужие реплики получают имя автора и роль user, свои — остаются assistant
+        fun conv(m: Message): Msg {
+            val t = withFiles(mac(m.text), m)
+            if (speakerName == null || m.role != "assistant") return Msg(m.role, t)
+            val nm = speakerName(m)
+            return if (nm != null && nm != ch.name) Msg("user", "$nm: $t") else Msg("assistant", t)
+        }
+        val lastTok = visible.lastOrNull()?.let { Tok.est(conv(it.value).text) } ?: 0
 
         fun fixedTokens() = parts.filterNotNull().sumOf { Tok.est(it.text) } + chatNotes.sumOf { Tok.est(it.text) }
         val histMin = maxOf(minOf(budget / 4, 1500), lastTok).coerceAtMost(budget)
@@ -192,13 +206,13 @@ object Prompt {
         var firstIdx = -1
         var included = 0
         for ((idx, m) in visible.asReversed()) {
-            val t = withFiles(mac(m.text), m)
-            val tk = Tok.est(t)
+            val cm = conv(m)
+            val tk = Tok.est(cm.text)
             val imgs = m.attachments.filter { it.kind == "image" && it.file.isNotBlank() }.map { it.file }
             if (tk > left && hist.isNotEmpty()) break
             left -= tk
             val use = if (imgs.isNotEmpty() && imageMsgs < 3) { imageMsgs++; imgs } else emptyList()
-            hist.add(Msg(m.role, t, use)); included++; firstIdx = idx
+            hist.add(Msg(cm.role, cm.text, use)); included++; firstIdx = idx
         }
         hist.reverse()
 

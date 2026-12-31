@@ -49,6 +49,7 @@ val LocalVM = staticCompositionLocalOf<VM> { error("VM not provided") }
 
 fun textColor(l: Look) = SecretThemes.ink(l) ?: if (l.dark) Color(0xFFF2F3FF) else Color(0xFF14152A)
 fun Look.minimal() = style == "minimal"
+// Look.frost() определён в Frost.kt: активен ровно один стиль — minimal, glass или frost
 fun Look.baseBg(): Color = if (solidBg != 0L) Color(solidBg) else if (dark) Color(0xFF0B0B10) else Color(0xFFF3F4F8)
 
 fun fontOf(l: Look): FontFamily = when (l.fontFamily) {
@@ -133,24 +134,36 @@ fun Backdrop(look: Look) {
             )
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = look.bgDim)))
         } else if (look.bgMode == 0) {
-            Blobs(look)
-            if (!look.minimal()) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = look.bgDim * 0.6f)))
+            if (look.frost()) FrostBackdrop(look) else {
+                Blobs(look)
+                if (!look.minimal()) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = look.bgDim * 0.6f)))
+            }
         }
     }
 }
 
 @Composable
 private fun Blobs(look: Look) {
-    val inf = rememberInfiniteTransition(label = "bg")
-    val t = inf.animateFloat(0f, 1f, infiniteRepeatable(tween(32000, easing = LinearEasing)), label = "t")
+    // ВАЖНО: без бесконечной анимации на каждый кадр. Раньше Canvas перерисовывался на 120–144 Гц
+    // (полноэкранные радиальные градиенты ×3) и это было главной причиной лагов и нагрева.
+    // Теперь значение обновляется ≈15 раз в секунду: движение пятен медленное, разницы не видно.
+    val t = remember { mutableFloatStateOf(0.15f) }
+    val animated = look.animatedBg
+    LaunchedEffect(animated) {
+        if (!animated) { t.floatValue = 0.15f; return@LaunchedEffect }
+        val start = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { now -> t.floatValue = (((now - start) / 1_000_000_000f) % 32f) / 32f }
+            kotlinx.coroutines.delay(64)
+        }
+    }
     // плавная смена цветов при переходе между персонажами
     val c1 by animateColorAsState(Color(look.accent), tween(700), label = "c1")
     val c2 by animateColorAsState(Color(look.accent2), tween(700), label = "c2")
     val strength = if (look.minimal()) (if (look.dark) 0.32f else 0.26f) else (if (look.dark) 0.85f else 0.6f)
-    val animated = look.animatedBg
     Canvas(Modifier.fillMaxSize()) {
         // t читается только в фазе рисования — перекомпозиции нет
-        val a = (if (animated) t.value else 0.15f) * 2f * PI.toFloat()
+        val a = t.floatValue * 2f * PI.toFloat()
         val w = size.width
         val h = size.height
         fun blob(c: Color, x: Float, y: Float, r: Float) {
@@ -177,6 +190,8 @@ fun Modifier.glass(corner: Dp? = null, alpha: Float? = null, tint: Color = Color
         val fill = if (tinted) androidx.compose.ui.graphics.lerp(WIN_GRAY, tint, 0.28f) else WIN_GRAY
         return this.background(fill).win95Bevel(true)
     }
+    // Frosted Glass — ранний возврат: код остальных стилей (кисти, блики, градиенты) не выполняется вовсе
+    if (look.frost()) return this.frostSurface(shape, a, tint)
     if (look.minimal()) {
         val base = if (look.dark) Color.White else Color.Black
         var fill = if (tinted) tint.copy(alpha = (a * 1.15f).coerceAtMost(0.9f)) else base.copy(alpha = (0.03f + a * 0.34f).coerceAtMost(0.5f))
@@ -255,9 +270,12 @@ fun GButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, pr
         // кнопка Windows 95: при нажатии рамка «вдавливается»
         Modifier.background(if (primary) WIN_NAVY else WIN_GRAY).win95Bevel(!pressed)
     } else if (primary) {
-        val fill = if (look.minimal()) Brush.linearGradient(listOf(Color(look.accent), Color(look.accent)))
-        else Brush.linearGradient(listOf(Color(look.accent), Color(look.accent2)))
-        Modifier.clip(shape).background(fill).then(if (look.minimal()) Modifier else Modifier.border(1.dp, Color.White.copy(0.5f), shape))
+        if (look.frost()) Modifier.frostPrimary(shape)
+        else {
+            val fill = if (look.minimal()) Brush.linearGradient(listOf(Color(look.accent), Color(look.accent)))
+            else Brush.linearGradient(listOf(Color(look.accent), Color(look.accent2)))
+            Modifier.clip(shape).background(fill).then(if (look.minimal()) Modifier else Modifier.border(1.dp, Color.White.copy(0.5f), shape))
+        }
     } else Modifier.glass(corner = (look.corner * 0.8f).dp, alpha = look.glassAlpha * 0.8f)
     Row(
         modifier.then(bg).clickable(interactionSource = src, indication = if (win) null else LocalIndication.current, onClick = onClick)
@@ -357,12 +375,12 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(50)
     val line = if (look.dark) Color.White else Color.Black
+    val m = if (look.frost()) Modifier.frostChip(shape, selected) else Modifier.clip(shape)
+        .background(if (selected) Color(look.accent).copy(alpha = if (look.minimal()) 0.30f else 0.55f) else line.copy(alpha = 0.06f))
+        .border(1.dp, if (selected) Color(look.accent).copy(alpha = 0.8f) else line.copy(alpha = 0.14f), shape)
     Text(
         text,
-        Modifier.clip(shape)
-            .background(if (selected) Color(look.accent).copy(alpha = if (look.minimal()) 0.30f else 0.55f) else line.copy(alpha = 0.06f))
-            .border(1.dp, if (selected) Color(look.accent).copy(alpha = 0.8f) else line.copy(alpha = 0.14f), shape)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
+        m.clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
         fontSize = 13.sp, maxLines = 1,
     )
 }

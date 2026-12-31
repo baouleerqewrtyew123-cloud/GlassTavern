@@ -111,8 +111,11 @@ fun ChatScreen(chatId: String, nav: Nav, onBack: () -> Unit) {
     var showCoin by remember { mutableStateOf(false) }
     var showDevil by remember { mutableStateOf(false) }
     var showDir by remember { mutableStateOf(false) }
-    // что реально уходит в модель: старые сообщения вне контекста помечаются в списке, а не пропадают молча
-    val ctxAsm = remember(vm.data, chatId) { vm.assemble(chatId) }
+    // что реально уходит в модель: старые сообщения вне контекста помечаются в списке, а не пропадают молча.
+    // Ключи — только то, от чего зависит сборка: раньше remember(vm.data) пересобирал промпт на любое изменение данных
+    // (отметка «прочитано», стриминг, плагины) и это было заметно на длинных чатах.
+    val ctxAsm = remember(chatId, chat.messages, chat.note, chat.gen, chat.model, chat.providerId, chat.group, ch,
+        vm.data.note, vm.data.look.showEmotions, vm.data.look.emotionMode, vm.data.plugins) { vm.assemble(chatId) }
     val boundary = if (ctxAsm != null && ctxAsm.dropped > 0) ctxAsm.firstIncluded else -1
     // чат открывается сразу на последнем сообщении (а не на его начале и не посередине)
     // лимит показа (как в SillyTavern): рисуются только последние N сообщений, остальные подгружаются кнопкой; модель получает историю как раньше
@@ -170,7 +173,9 @@ fun ChatScreen(chatId: String, nav: Nav, onBack: () -> Unit) {
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 11.sp, color = LocalContentColor.current.copy(alpha = 0.55f))
         } else {
             val prot = vm.protectedChat(chat)
-            TopBar(raw((if (prot) "🔒 " else "") + (chat.title.takeIf { it != "Чат" && it != "Chat" && it != ch.name }?.let { "${ch.name} · $it" } ?: ch.name)), onBack) {
+            val title = if (chat.isGroupChat()) chat.title + " · " + chat.group.members.count { it.enabled }
+            else chat.title.takeIf { it != "Чат" && it != "Chat" && it != ch.name }?.let { "${ch.name} · $it" } ?: ch.name
+            TopBar(raw((if (prot) "🔒 " else "") + title), onBack) {
                 if (prot) IconBtn(Icons.Filled.Lock, {
                     if (!vm.vaultLock()) Toast.makeText(ctx, tr("Заблокируется, когда закончится генерация"), Toast.LENGTH_LONG).show()
                 })
@@ -203,8 +208,16 @@ fun ChatScreen(chatId: String, nav: Nav, onBack: () -> Unit) {
                     fontSize = 11.sp, color = Color(0xFFFFB04D), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
                 val typed = rememberTypewriter(shown, streaming && look.secret == "matrix")
+                // групповой чат: у каждой реплики свой автор (аватарка, имя, цвет)
+                val group = chat.isGroupChat()
+                val spk = if (group) vm.speakerOf(chat, m) ?: ch else ch
+                val nameTint = if (group && m.role != "user") {
+                    val mc = chat.group.members.firstOrNull { it.characterId == spk.id }
+                    if (mc?.color != null && mc.color != 0L) Color(mc.color) else null
+                } else null
                 MessageRow(
-                    m = m, ch = ch, user = user, shown = typed, isLast = idx == msgs.lastIndex, fresh = fresh,
+                    m = m, ch = spk, user = user, shown = typed, isLast = idx == msgs.lastIndex, fresh = fresh,
+                    showName = !group || chat.group.showNames, nameTint = nameTint,
                     selecting = selecting, selected = m.id in selected,
                     onClick = {
                         if (selecting) selected =
@@ -230,6 +243,27 @@ fun ChatScreen(chatId: String, nav: Nav, onBack: () -> Unit) {
         } else {
             Column(Modifier.navigationBarsPadding()) {
                 if (pending.isNotEmpty()) PendingRow(pending) { a -> pending = pending - a }
+                if (chat.isGroupChat()) {
+                    // индикатор «кто печатает» во время хода участников
+                    val typing = vm.typingId.takeIf { it.isNotBlank() }?.let { id -> vm.character(id) }
+                    if (vm.groupRunning && typing != null) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Avatar(typing.name, typing.avatar, 24.dp)
+                            Text(raw("  " + typing.name + " печатает…"), fontSize = 12.sp, color = LocalContentColor.current.copy(alpha = 0.65f))
+                        }
+                    }
+                    // режим «вручную»: выбор следующего говорящего
+                    if (chat.group.mode == "manual" && vm.groupMembers(chat).isNotEmpty()) {
+                        ChipRow {
+                            Box(Modifier.padding(start = 6.dp)) {
+                                Text("Следующий:", Modifier.align(Alignment.Center), fontSize = 12.sp, color = LocalContentColor.current.copy(alpha = 0.6f))
+                            }
+                            vm.groupMembers(chat).filter { it.first.enabled }.forEach { (gm, gc) ->
+                                Chip(raw(gc.name), vm.nextSpeakerId == gc.id) { vm.setNextSpeaker(if (vm.nextSpeakerId == gc.id) "" else gc.id) }
+                            }
+                        }
+                    }
+                }
                 PendingPluginsRow(chatId, { showPlug = true }, { showCoin = true }, { showDevil = true })
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
                     IconBtn(Icons.Filled.AttachFile, { showAttach = true }, Modifier.padding(bottom = 4.dp), size = 40.dp)
@@ -349,6 +383,7 @@ private fun BackHandlerCompat(enabled: Boolean, onBack: () -> Unit) =
 @Composable
 private fun MessageRow(
     m: Message, ch: Character, user: Persona, shown: String, isLast: Boolean, fresh: Boolean,
+    showName: Boolean = true, nameTint: Color? = null,
     selecting: Boolean, selected: Boolean,
     onClick: () -> Unit, onLong: () -> Unit, onSwipe: (Int) -> Unit, onImage: (String) -> Unit,
 ) {
@@ -418,7 +453,8 @@ private fun MessageRow(
         }
         Column(Modifier.weight(1f, fill = false).widthIn(max = look.chatWidth.dp), horizontalAlignment = if (isUser) Alignment.End else Alignment.Start) {
             Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(raw(if (isUser) user.name else ch.name), fontSize = 11.sp, color = LocalContentColor.current.copy(alpha = 0.6f))
+                if (showName) Text(raw(if (isUser) user.name else ch.name), fontSize = 11.sp,
+                    color = nameTint ?: LocalContentColor.current.copy(alpha = 0.6f), fontWeight = if (nameTint != null) FontWeight.SemiBold else FontWeight.Normal)
                 val info = listOfNotNull(
                     if (meta.showNum && m.num > 0) "#" + m.num else null,
                     if (look.showTime) MsgFmt.stamp(meta, m.time, sys24) else null,

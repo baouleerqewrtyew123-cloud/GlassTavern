@@ -125,6 +125,15 @@ object Themes {
             it.copy(style = "glass", dark = false, bgMode = 0, solidBg = 0, accent = 0xFF7A8CFF, accent2 = 0xFFD07AFF, glassAlpha = 0.2f, glassBorder = 0.6f, corner = 24,
                 bubbleCorner = 22, bubbleUserAlpha = 0.34f, bubbleBotAlpha = 0.18f, animatedBg = true, bgDim = 0.05f)
         },
+        // --- Frosted Glass (редизайн 1.13.0): своя отрисовка, включается только этот стиль
+        BuiltinTheme("frost", "Frosted Glass") {
+            it.copy(style = "frost", dark = true, bgMode = 0, solidBg = 0, accent = 0xFF8FA8FF, accent2 = 0xFFC79BFF, glassAlpha = 0.18f, glassBorder = 0.55f,
+                corner = 26, bubbleCorner = 24, bubbleUserAlpha = 0.32f, bubbleBotAlpha = 0.16f, animatedBg = true, bgDim = 0.35f, frostDepth = 0.65f, frostGlow = 0.6f)
+        },
+        BuiltinTheme("frost-light", "Frosted Glass · светлый") {
+            it.copy(style = "frost", dark = false, bgMode = 0, solidBg = 0, accent = 0xFF6F86F5, accent2 = 0xFFB07BFF, glassAlpha = 0.22f, glassBorder = 0.65f,
+                corner = 26, bubbleCorner = 24, bubbleUserAlpha = 0.36f, bubbleBotAlpha = 0.22f, animatedBg = true, bgDim = 0.06f, frostDepth = 0.7f, frostGlow = 0.6f)
+        },
         // --- синие (три нажатия подряд на каждую открывают секретную тему)
         BuiltinTheme("ocean", "Океан · Liquid Glass", blue = true) {
             it.copy(style = "glass", dark = true, bgMode = 0, solidBg = 0, accent = 0xFF2E7DFF, accent2 = 0xFF22D3EE, autoGradient = false,
@@ -223,7 +232,8 @@ object Themes {
             emotionMode = l.emotionMode.coerceIn(0, 1),
             msgLimit = l.msgLimit.coerceIn(0, 1000), scrollBarWidth = l.scrollBarWidth.coerceIn(1, 10), scrollBarSide = l.scrollBarSide.coerceIn(0, 1), scrollBarLen = l.scrollBarLen.coerceIn(0.3f, 1f), scrollBarZone = l.scrollBarZone.coerceIn(16, 48), scrollBarAlpha = l.scrollBarAlpha.coerceIn(0.1f, 1f),
             scrollBarColor = if (l.scrollBarColor == 0L) 0L else opaque(l.scrollBarColor),
-            style = if (l.style == "glass") "glass" else "minimal",
+            style = when (l.style) { "glass" -> "glass"; "frost" -> "frost"; else -> "minimal" },
+            frostDepth = l.frostDepth.coerceIn(0f, 1f), frostGlow = l.frostGlow.coerceIn(0f, 1f),
             wallpaper = "", sheetBg = "", lang = "auto", arch = false, secret = "",
         )
     }

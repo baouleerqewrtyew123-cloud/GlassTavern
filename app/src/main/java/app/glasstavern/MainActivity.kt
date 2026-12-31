@@ -34,6 +34,7 @@ data class ScLore(val id: String) : Screen
 data class ScProv(val id: String) : Screen
 data class ScPers(val id: String) : Screen
 data class ScChatSet(val id: String) : Screen
+data class ScGroup(val id: String) : Screen   // id = "" — создать новый групповой чат, иначе — настройки группы
 data class ScPreview(val chatId: String) : Screen
 data object ScNote : Screen
 data object ScStats : Screen
@@ -145,6 +146,7 @@ fun Root() {
                     val gateChat = when (screen) {
                         is ScChat -> screen.id
                         is ScChatSet -> screen.id
+                        is ScGroup -> screen.id.takeIf { it.isNotBlank() }
                         is ScPreview -> screen.chatId
                         is ScSummary -> screen.chatId
                         else -> null
@@ -199,6 +201,7 @@ fun Root() {
                         ScUnlock -> UnlockScreen(onCancel = { nav.pop() }, onDone = { nav.pop() })
                         ScLockPreview -> LockPreviewScreen { nav.pop() }
                         is ScChatSet -> ChatSettingsScreen(screen.id, nav) { nav.pop() }
+                        is ScGroup -> GroupEditorScreen(screen.id, nav) { nav.pop() }
                         is ScPreview -> PromptPreviewScreen(screen.chatId) { nav.pop() }
                         ScNote -> GlobalNoteScreen { nav.pop() }
                         ScImp -> ImpersonationScreen { nav.pop() }
