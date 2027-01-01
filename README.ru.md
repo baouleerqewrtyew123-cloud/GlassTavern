@@ -9,13 +9,13 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.13.3-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Скачать APK 1.13.3"></a>
+  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.13.4-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Скачать APK 1.13.4"></a>
   <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml"><img src="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml/badge.svg" alt="Build APK"></a>
   <br>
   <img src="https://img.shields.io/badge/KOTLIN-2.0.20-171013?style=for-the-badge&logo=kotlin&logoColor=f5e6e9" alt="Kotlin 2.0.20">
   <img src="https://img.shields.io/badge/COMPOSE-171013?style=for-the-badge&logo=jetpackcompose&logoColor=f5e6e9" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/ANDROID-8.0%2B-171013?style=for-the-badge&logo=android&logoColor=f5e6e9" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/VERSION-1.13.3-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Версия 1.13.3">
+  <img src="https://img.shields.io/badge/VERSION-1.13.4-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Версия 1.13.4">
   <img src="https://img.shields.io/badge/LICENSE-GPL--3.0--or--later-171013?style=for-the-badge&logo=opensourceinitiative&logoColor=f5e6e9" alt="Лицензия GPL-3.0-or-later">
 </p>
 
@@ -26,16 +26,17 @@
 **GlassTavern** — Android-клиент ролевых чатов с LLM в стиле SillyTavern, **без сервера**. Всё работает на телефоне: свой API-ключ, свои персонажи, свои чаты. Kotlin + Jetpack Compose, стили Liquid Glass и Frosted Glass, русский и английский интерфейс, без рекламы и аккаунтов.
 
 <div align="center">
-  <img src="assets/features-ru.svg" width="100%" alt="GlassTavern 1.13.3 — что нового">
+  <img src="assets/features-ru.svg" width="100%" alt="GlassTavern 1.13.4 — что нового">
 </div>
 
 ## 📥 Скачать
 
-Готовый APK: [**Releases → `GlassTavern-1.13.3.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (версия 1.13.3, versionCode 27, ~18 МБ, Android 8.0+). Разрешите установку из неизвестных источников и установите.
+Готовый APK: [**Releases → `GlassTavern-1.13.4.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (версия 1.13.4, versionCode 28, ~18 МБ, Android 8.0+). Разрешите установку из неизвестных источников и установите.
 
 > Это обычная пользовательская сборка; Gradle по традиции называет её `debug` (исходное имя `app-debug.apk`) и подписывает общим ключом `app/debug.keystore` — так задумано в проекте, чтобы APK из CI ставился поверх прежнего и работало OTA-обновление.
 
-### 🆕 Что нового в 1.13.3
+### 🆕 Что нового в 1.13.4
+- **Подключение без «тишины»**: ключ администратора создаётся автоматически при добавлении первого клиента; если клиент уже привязан к другому ключу администратора, панель прямо показывает причину (нужно нажать «Забыть разработчика» на телефоне клиента), а не бесконечное «Ожидание ответа клиента».
 - **Стабильная связь с разработчиком (та же версия)**: явное рукопожатие `SUB(sid) → HELLO(ack)` — «подключено» показывается только после ответа клиента, а не после открытия транспорта; при одинаковом versionCode рукопожатие обязательно и отображается зелёным, при разных версиях панель прямо пишет о несовпадении.
 - **Связь не рвётся**: после подтверждения сессия живёт без перезапусков, heartbeat и продление подписки объединены в один SUB раз в 10 минут (меньше расхода лимитов публичного моста), при обрыве — быстрый переподключ (до 8 с), реакция на смену сети/VPN, при совпадении Wi‑Fi-подсети Temporary Bridge автоматически переходит на прямое LAN-соединение. Для постоянной фоновой связи сервис держит CPU wake lock, пока активен Trusted admin / фоновая связь.
 - **Настройки**: раздел «Фон и запуск» перенесён в «Журнал и приватность». При активном Trusted admin оба тумблера («Всегда работать в фоне», «Без уведомления») включены автоматически и не выключаются, пока он активен.
@@ -190,7 +191,7 @@ Release собирается с R8 (`isMinifyEnabled = true`, `isShrinkResources
 
 Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · kotlinx-serialization-json 1.7.3 · kotlinx-coroutines 1.8.1 · AndroidX Activity 1.9.2 · Lifecycle 2.8.6 · AGP 8.7.2 · Gradle 8.9 · JDK 17.
 
-`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.13.3` (`versionCode 27`). Один модуль `:app`, пакет `app.glasstavern`, все Kotlin-файлы плоско в `app/src/main/java/app/glasstavern/`.
+`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.13.4` (`versionCode 28`). Один модуль `:app`, пакет `app.glasstavern`, все Kotlin-файлы плоско в `app/src/main/java/app/glasstavern/`.
 
 ### Где что лежит
 

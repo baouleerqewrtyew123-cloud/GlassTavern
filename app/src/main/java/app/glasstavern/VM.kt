@@ -1263,6 +1263,8 @@ class VM(internal val app: Application) {
     /** Добавить клиента по его Client ID (виден ему под аватаром): подключение стартует сразу, подтверждений не нужно. */
     fun adminAddManual(input: String, name: String = ""): Boolean {
         val cid = DevRules.canonClientId(input) ?: return false
+        // Ключ администратора создаём сами при первом добавлении клиента: иначе ввод ID выглядел бы как «не подключается».
+        if (adminKeyPub.isBlank()) adminKeyPub = DevKeys.createAdmin().pub
         if (adminState.clients.none { it.id == cid }) adminPut(adminState.copy(clients = adminState.clients + DevClientRec(id = cid, name = name.trim().take(40), watch = true)))
         link.poke()
         linkEnsure()

@@ -9,13 +9,13 @@
 </div>
 
 <p align="center">
-  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.13.3-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Download APK 1.13.3"></a>
+  <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-APK%201.13.4-171013?style=for-the-badge&logo=android&logoColor=ff4d6d" alt="Download APK 1.13.4"></a>
   <a href="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml"><img src="https://github.com/baouleerqewrtyew123-cloud/GlassTavern/actions/workflows/build.yml/badge.svg" alt="Build APK"></a>
   <br>
   <img src="https://img.shields.io/badge/KOTLIN-2.0.20-171013?style=for-the-badge&logo=kotlin&logoColor=f5e6e9" alt="Kotlin 2.0.20">
   <img src="https://img.shields.io/badge/COMPOSE-171013?style=for-the-badge&logo=jetpackcompose&logoColor=f5e6e9" alt="Jetpack Compose">
   <img src="https://img.shields.io/badge/ANDROID-8.0%2B-171013?style=for-the-badge&logo=android&logoColor=f5e6e9" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/VERSION-1.13.3-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Version 1.13.3">
+  <img src="https://img.shields.io/badge/VERSION-1.13.4-171013?style=for-the-badge&logo=git&logoColor=f5e6e9" alt="Version 1.13.4">
   <img src="https://img.shields.io/badge/LICENSE-GPL--3.0--or--later-171013?style=for-the-badge&logo=opensourceinitiative&logoColor=f5e6e9" alt="License GPL-3.0-or-later">
 </p>
 
@@ -26,16 +26,17 @@
 **GlassTavern** is an Android client for LLM roleplay chats in the spirit of SillyTavern, **with no server**. Everything runs on the phone: your API key, your characters, your chats. Kotlin + Jetpack Compose, Liquid Glass and Frosted Glass styles, English and Russian UI, no ads and no accounts.
 
 <div align="center">
-  <img src="assets/features-en.svg" width="100%" alt="GlassTavern 1.13.3 — highlights">
+  <img src="assets/features-en.svg" width="100%" alt="GlassTavern 1.13.4 — highlights">
 </div>
 
 ## 📥 Download
 
-Ready APK: [**Releases → `GlassTavern-1.13.3.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (version 1.13.3, versionCode 27, ~18 MB, Android 8.0+). Allow installation from unknown sources and install.
+Ready APK: [**Releases → `GlassTavern-1.13.4.apk`**](https://github.com/baouleerqewrtyew123-cloud/GlassTavern/releases/latest) (version 1.13.4, versionCode 28, ~18 MB, Android 8.0+). Allow installation from unknown sources and install.
 
 > This is a regular user build; Gradle traditionally calls it `debug` (original name `app-debug.apk`) and signs it with the shared `app/debug.keystore` key — that is intentional in this project so a CI-built APK installs over the previous one and OTA updates work.
 
-### 🆕 What's new in 1.13.3
+### 🆕 What's new in 1.13.4
+- **No silent connection failures**: the admin key is created automatically when the first client is added; if the client is already pinned to a different admin key, the panel states the reason (press "Forget developer" on the client phone) instead of showing an endless "Waiting for client response".
 - **Reliable developer link (same app version)**: explicit `SUB(sid) → HELLO(ack)` handshake — "connected" is shown only after the client replies, not when the transport opens; with equal versionCode the handshake is mandatory and shown in green, with different versions the panel states the mismatch.
 - **The link stays up**: after confirmation the session is kept without restarts; heartbeat and subscription renewal are merged into one SUB every 10 minutes (less pressure on public bridge limits), fast reconnect (up to 8 s), reaction to network/VPN changes, and automatic fallback from Temporary Bridge to direct LAN when both devices share a Wi‑Fi subnet. While Trusted admin / background link is active, the foreground service holds a CPU wake lock to keep the connection alive.
 - **Settings**: the "Background & launch" section moved into "Journal & privacy". With Trusted admin active, both toggles ("Always run in background", "No notification") are switched on automatically and cannot be turned off while it stays active.
@@ -190,7 +191,7 @@ In CI `UPDATE_FEED` points to `releases/latest/download/update.json` of your rep
 
 Kotlin 2.0.20 · Jetpack Compose (BOM 2024.09.03, Material 3) · OkHttp 4.12 · kotlinx-serialization-json 1.7.3 · kotlinx-coroutines 1.8.1 · AndroidX Activity 1.9.2 · Lifecycle 2.8.6 · AGP 8.7.2 · Gradle 8.9 · JDK 17.
 
-`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.13.3` (`versionCode 27`). One module `:app`, package `app.glasstavern`, all Kotlin files flat in `app/src/main/java/app/glasstavern/`.
+`applicationId app.glasstavern`, `minSdk 26`, `compileSdk/targetSdk 35`, `versionName 1.13.4` (`versionCode 28`). One module `:app`, package `app.glasstavern`, all Kotlin files flat in `app/src/main/java/app/glasstavern/`.
 
 ### Where things live
 

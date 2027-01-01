@@ -33,8 +33,8 @@ def main() -> int:
         "vc": int(vc),
         "size": int(size),
         "sha": sha,
-        "notes": "Same-version handshake, sticky developer link, LAN auto-fallback, wake lock. / "
-                 "Рукопожатие для одной версии, стабильная связь с разработчиком, автопереход на LAN, wake lock.",
+        "notes": "Same-version handshake, sticky developer link, LAN/FTP fallback to bridge, pinned-key diagnostics, wake lock. / "
+                 "Рукопожатие для одной версии, стабильная связь с разработчиком, откат LAN/FTP на мост, диагностика привязки ключа, wake lock.",
         "src": "http",
         "ref": f"{base}/GlassTavern-{ver}.apk",
         "ts": 0,

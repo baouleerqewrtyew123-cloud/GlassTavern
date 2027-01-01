@@ -10,6 +10,10 @@
 
 ## What's new in @VERSION@
 
+### 🩺 Connection diagnostics
+- The admin key is created automatically when the first client is added — entering the Client ID starts the connection immediately.
+- If the client is pinned to a different admin key, the panel states the reason instead of waiting forever: press "Forget developer" on the client phone.
+
 ### 🔗 Reliable developer link (same app version)
 - Explicit `SUB(sid) → HELLO(ack)` handshake: "connected" appears only after the client confirms, not when the transport opens.
 - With equal versionCode the handshake is mandatory; the panel shows "Same app version" in green, and a mismatch warning for different versions.

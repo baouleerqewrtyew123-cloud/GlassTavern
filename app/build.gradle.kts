@@ -13,8 +13,8 @@ android {
         applicationId = "app.glasstavern"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "1.13.3"
+        versionCode = 28
+        versionName = "1.13.4"
         // Встроенная ссылка на манифест обновлений: пользователю вводить ничего не нужно. Задаётся при сборке: -PupdateFeed=https://… или переменной UPDATE_FEED
         val feed = (project.findProperty("updateFeed") as String?) ?: System.getenv("UPDATE_FEED") ?: ""
         buildConfigField("String", "UPDATE_FEED", "\"" + feed.replace("\"", "") + "\"")

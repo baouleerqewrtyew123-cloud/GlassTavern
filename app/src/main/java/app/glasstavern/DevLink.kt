@@ -855,16 +855,19 @@ class DevLinkHub(private val vm: VM) {
     }
 
     /** Приветствие не чаще раза в 10 секунд на дверь: после простоя из очереди моста приходит пачка старых команд. */
-    private fun replyHello(d: Door, force: Boolean = false, sid: String = d.sid, ack: Boolean = d.ack) {
+    private fun replyHello(
+        d: Door, force: Boolean = false, sid: String = d.sid, ack: Boolean = d.ack,
+        state: String = "ok", lan: String = LanInfo.endpoints(),
+    ) {
         val now = System.currentTimeMillis()
         if (!force && now - d.lastHello < 10_000L) return
         d.lastHello = now
         val dev = vm.data.dev
         val h = HelloBody(
-            name = dev.clientName, ver = APP_VERSION, vc = Ota.versionCode(vm.app), state = "ok",
+            name = dev.clientName, ver = APP_VERSION, vc = Ota.versionCode(vm.app), state = state,
             err = vm.devState.lastError.take(120), logBytes = UserLog.sizeBytes,
             pinned = dev.adminKey.isNotBlank(), door = d.kind, net = NetWatch.current,
-            proto = DevRules.PROTO, sid = sid, ack = ack, lan = LanInfo.endpoints(),
+            proto = DevRules.PROTO, sid = sid, ack = ack, lan = lan,
         )
         sendClient(d, LK.HELLO, json.encodeToString(h))
     }
@@ -904,6 +907,11 @@ class DevLinkHub(private val vm: VM) {
             }
         }
         if (chk != DevProto.Check.OK && chk != DevProto.Check.NEW_ADMIN) {
+            if (chk == DevProto.Check.KEY_MISMATCH && (env.kind == LK.SUB || env.kind == LK.PING)) {
+                // Подпись верна, но клиент привязан к другому ключу администратора: коротко сообщаем причину,
+                // чтобы панель разработчика показала это вместо бесконечного «Ожидание ответа клиента».
+                runCatching { replyHello(d, force = true, sid = "", ack = false, state = "pinned", lan = "") }
+            }
             if (chk != DevProto.Check.REPLAY) {
                 UserLog.log(LogT.DEV_REJECTED, "", "dev", "${env.id}: ${chk.name}")
                 vm.devStateUpdate { it.copy(rejected = it.rejected + 1) }
@@ -1288,11 +1296,15 @@ class DevLinkHub(private val vm: VM) {
      * [lanTarget] не пуст — прямое LAN-соединение по известному адресу; [lanDiscovery] — быстрый поиск клиента
      * в той же Wi-Fi сети (UDP broadcast / mDNS) перед fallback на Temporary Bridge.
      */
-    private fun makeAdminTransport(rec: DevClientRec, lanTarget: String? = null, lanDiscovery: Boolean = false): LinkTransport {
+    private fun makeAdminTransport(
+        rec: DevClientRec, lanTarget: String? = null, lanDiscovery: Boolean = false, forceBridge: Boolean = false,
+    ): LinkTransport {
         val relay = vm.adminState.relay
         val room = LinkCodec.room(rec.id)
         if (lanTarget != null) return LanClient(vm.app, room, lanTarget)
         if (lanDiscovery) return LanClient(vm.app, room, rec.lanHost, fast = true)
+        if (forceBridge) return BridgeTransport(DevRules.bridgeUrl(relay.bridgeUrl), LinkCodec.topic(room, 'c'), LinkCodec.topic(room, 'a'),
+            { bridgeSince[rec.id].orEmpty() }, { id -> bridgeSince[rec.id] = id })
         return when (rec.mode) {
             DevMode.FTP -> {
                 if (!relay.ftp.ok) throw IOException(tr("Укажи адрес FTP-ретранслятора"))
@@ -1326,15 +1338,18 @@ class DevLinkHub(private val vm: VM) {
         s.job = scope.launch {
             var fails = 0
             var autoLanTried = false
+            var ftpFallback = false
             while (isActive) {
                 val rec = vm.adminState.clients.firstOrNull { it.id == cid } ?: break
-                // Temporary Bridge: если клиент в той же Wi-Fi сети, сначала пробуем прямое LAN-соединение
+                // Temporary Bridge и Direct LAN: если клиент в той же Wi-Fi сети, сначала пробуем прямое соединение
                 // (по адресу из HELLO или быстрым broadcast/mDNS-поиском). Не вышло (AP isolation, чужой Wi-Fi) —
-                // сразу откатываемся на мост, ничего не теряя.
-                val tryAutoLan = rec.mode == DevMode.BRIDGE && !autoLanTried
+                // сразу откатываемся на мост, ничего не теряя. Для FTP без ретранслятора/при сбое — тоже мост.
+                val tryAutoLan = (rec.mode == DevMode.BRIDGE || rec.mode == DevMode.LAN) && !autoLanTried
                 val lanTarget = if (tryAutoLan) LanDisc.lanTarget(rec.lanAuto, LinkNet.localIpv4()) else null
                 val lanDiscovery = tryAutoLan && lanTarget == null
-                val t = try { makeAdminTransport(rec, lanTarget, lanDiscovery) } catch (e: Exception) {
+                val forceBridge = (rec.mode == DevMode.LAN && autoLanTried) ||
+                    (rec.mode == DevMode.FTP && (ftpFallback || !vm.adminState.relay.ftp.ok))
+                val t = try { makeAdminTransport(rec, lanTarget, lanDiscovery, forceBridge) } catch (e: Exception) {
                     setStatus("a:$cid", false, DevNetRules.explain(e))
                     if (tryAutoLan) { autoLanTried = true; continue }
                     delay(10_000); continue
@@ -1378,6 +1393,7 @@ class DevLinkHub(private val vm: VM) {
                 } catch (e: Throwable) {
                     setStatus("a:$cid", false, DevNetRules.explain(e))
                     if (usedAutoLan) { autoLanTried = true; continue }
+                    if (rec.mode == DevMode.FTP && !ftpFallback) { ftpFallback = true; continue }
                     fails++
                 } finally {
                     s.up = false; s.confirmed = false; s.transportUp = false; s.t = null
@@ -1456,7 +1472,9 @@ class DevLinkHub(private val vm: VM) {
             val myVc = Ota.versionCode(vm.app)
             val matched = h.ack && h.sid.isNotBlank() && h.sid == sess.sid
             val legacy = h.vc in 1 until myVc
-            if (matched || legacy) {
+            if (h.state == "pinned") {
+                setStatus("a:$cid", false, tr("Клиент привязан к другому ключу администратора: на телефоне клиента нажми «Забыть разработчика»"))
+            } else if (matched || legacy) {
                 sess.lastAlive = now
                 sess.legacy = !matched
                 val detail = if (DevRules.sameVersion(h.vc, myVc)) "" else
