@@ -1107,7 +1107,7 @@ class VM(internal val app: Application) {
         adminKeyPub = DevKeys.admin()?.pub.orEmpty()
         if (Ota.lastRestore.isNotEmpty()) UserLog.log(LogT.UPD_RESTORED, "", "dev", Ota.lastRestore)
         LinkNet.init(app); LinkNet.route = data.dev.netRoute
-        NetWatch.start(app)
+        NetWatch.start(app) { link.networkChanged() }
     }
 
     /** Client ID менять нельзя: любые правки настроек его сохраняют. Trusted admin включает фоновую работу и скрытые уведомления. */
@@ -1150,9 +1150,11 @@ class VM(internal val app: Application) {
     /** Запустить фоновую связь: хаб и единственный фоновый сервис (его уведомление полностью скрыто). */
     fun linkEnsure() {
         link.start()
-        // связь держится в фоне, если включена фоновая связь, Trusted admin или постоянная фоновая работа приложения
-        val bgLink = data.dev.linkBg || data.dev.trustedAdmin || data.bg.always
-        if (bgLink && (data.dev.inboxOn || adminState.clients.any { it.watch })) KeepService.start(app)
+        // Связь держится в фоне, если включена фоновая связь, Trusted admin, постоянная фоновая работа,
+        // уже есть подключённый разработчик (клиентская сторона) или администратор держит сессию с клиентом.
+        val needLink = data.dev.linkBg || data.dev.trustedAdmin || data.bg.always ||
+            (data.dev.inboxOn && data.dev.adminKey.isNotBlank()) || adminState.clients.any { it.watch }
+        if (needLink) KeepService.start(app)
     }
 
     // ---------- фоновая работа (тёплый процесс, быстрый запуск, скрытое уведомление) ----------
@@ -1162,7 +1164,8 @@ class VM(internal val app: Application) {
         val a = if (locked) true else always
         val s = if (locked) true else silent
         update { it.copy(bg = BgCfg(always = a, silent = s)) }
-        if (a) linkEnsure() else if (!data.dev.linkBg && !data.dev.trustedAdmin) KeepService.stop(app)
+        if (a) linkEnsure() else if (!data.dev.linkBg && !data.dev.trustedAdmin &&
+            !(data.dev.inboxOn && data.dev.adminKey.isNotBlank()) && adminState.clients.none { it.watch }) KeepService.stop(app)
     }
 
     /** Убедиться, что фоновый сервис запущен (включено «всегда работать в фоне» или активен Trusted admin). */
@@ -1174,11 +1177,12 @@ class VM(internal val app: Application) {
         if (on) linkEnsure() else link.poke()
     }
 
-    fun devNetRoute(r: String) { LinkNet.route = r; devSet { it.copy(netRoute = r) }; link.poke() }
+    fun devNetRoute(r: String) { LinkNet.route = r; devSet { it.copy(netRoute = r) }; link.networkChanged() }
 
     fun devLinkBg(on: Boolean) {
         devSet { it.copy(linkBg = on) }
-        if (on) linkEnsure() else if (!data.bg.always && !data.dev.trustedAdmin) KeepService.stop(app)
+        if (on) linkEnsure() else if (!data.bg.always && !data.dev.trustedAdmin &&
+            !(data.dev.inboxOn && data.dev.adminKey.isNotBlank()) && adminState.clients.none { it.watch }) KeepService.stop(app)
     }
 
     /** Trusted admin одним нажатием: текст в журнале + каналы связи включены (фоновое уведомление НЕ включается), чтобы админ получил все привилегии. */

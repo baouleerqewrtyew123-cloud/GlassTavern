@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="600" viewBox="0 0 1280 600" fill="none" role="img" aria-label="GlassTavern 1.13.2 — что нового">
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="600" viewBox="0 0 1280 600" fill="none" role="img" aria-label="GlassTavern 1.13.3 — что нового">
 <defs>
 <linearGradient id="fbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1a21"/><stop offset=".55" stop-color="#151013"/><stop offset="1" stop-color="#100c0e"/></linearGradient>
 <linearGradient id="fglass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".075"/><stop offset="1" stop-color="#fff" stop-opacity=".02"/></linearGradient>
@@ -14,8 +14,8 @@
 <circle cx="700" cy="620" r="180" fill="#f5c2e7" opacity=".12" filter="url(#fblur)" clip-path="url(#fround)"/>
 <rect x="16" y="16" width="1248" height="568" rx="22" fill="url(#fglass)" stroke="url(#fstroke)" stroke-width="1.4"/>
 <rect x="56" y="17.5" width="380" height="1.4" rx=".7" fill="#fff" opacity=".32"/>
-<text x="64" y="86" font-family="ui-monospace, 'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="20" letter-spacing="2.4" fill="#ff8fa3">GLASSTAVERN 1.13.2 · ГЛАВНОЕ</text>
-<text x="60" y="158" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="-0.8" fill="url(#ftitle)">Что нового в 1.13.2</text>
+<text x="64" y="86" font-family="ui-monospace, 'JetBrains Mono', 'SF Mono', Consolas, monospace" font-size="20" letter-spacing="2.4" fill="#ff8fa3">GLASSTAVERN 1.13.3 · ГЛАВНОЕ</text>
+<text x="60" y="158" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="-0.8" fill="url(#ftitle)">Что нового в 1.13.3</text>
 <circle cx="1188" cy="140" r="8" fill="#ff8fa3"/><circle cx="1216" cy="140" r="8" fill="#ffb3c1" opacity=".7"/><circle cx="1244" cy="140" r="8" fill="#f5c2e7" opacity=".45"/>
 <g filter="url(#fdrop)">
 <rect x="64" y="200" width="372" height="164" rx="24" fill="#140c0f" fill-opacity=".55" stroke="url(#fstroke)" stroke-width="1.3"/>

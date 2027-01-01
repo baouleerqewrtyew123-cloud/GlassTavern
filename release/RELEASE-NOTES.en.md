@@ -10,6 +10,12 @@
 
 ## What's new in @VERSION@
 
+### 🔗 Reliable developer link (same app version)
+- Explicit `SUB(sid) → HELLO(ack)` handshake: "connected" appears only after the client confirms, not when the transport opens.
+- With equal versionCode the handshake is mandatory; the panel shows "Same app version" in green, and a mismatch warning for different versions.
+- Once connected, the session is not restarted: heartbeat and subscription renewal are merged (SUB every 15 minutes), reconnect is fast (up to 8 s), network/VPN changes are handled, and Temporary Bridge automatically falls back to direct LAN on a shared Wi‑Fi subnet (fast LAN discovery before the bridge).
+- While Trusted admin / background link / a client session is active, the foreground service holds a CPU wake lock so the connection does not sleep in the background.
+
 ### ⚡ Performance
 - The animated backdrop no longer redraws at 120–144 Hz — it updates at ≈15 fps (slow drifting blobs, same look, far less GPU load and heat).
 - The chat prompt is rebuilt only when messages, persona, preset or model actually change (no more re-assembly on every tiny state change).

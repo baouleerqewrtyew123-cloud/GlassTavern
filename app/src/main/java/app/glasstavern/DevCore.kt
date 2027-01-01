@@ -69,9 +69,10 @@ object DevRules {
     const val MAX_ENV = 400 * 1024
     const val DAY = 24 * 3600_000L
     const val BRIDGE = "https://ntfy.sh"
-    const val LEASE = 5 * 60_000L            // сколько клиент стримит журнал без продления подписки
+    const val LEASE = 20 * 60_000L           // сколько клиент стримит журнал без продления подписки
     const val CMD_TTL = 6 * 3600_000L        // срок годности команды администратора
     const val SKEW = 30 * 60_000L            // допустимое расхождение часов
+    const val ALIVE_TTL = 35 * 60_000L       // сколько ждём подтверждения клиента, не показывая «связь потеряна»
     private val ID = Regex("[A-Za-z0-9_-]{6,64}")
     private val HOST = Regex("[A-Za-z0-9._:\\[\\]-]{1,253}")
     private val CLIENT = Regex("gt[0-9a-f]{20}|c[0-9a-f]{12}")
@@ -131,6 +132,9 @@ object DevRules {
 
     /** Версия «a.b.c» → число для сравнения (для подписи в панели; решает всё равно versionCode). */
     fun vcOf(v: String): Long = v.split('.').take(3).fold(0L) { acc, p -> acc * 1000 + (p.toLongOrNull() ?: 0) }
+
+    /** Один и тот же versionCode (0 = версия ещё неизвестна). Для одинаковой версии рукопожатие обязательно. */
+    fun sameVersion(a: Int, b: Int): Boolean = a > 0 && a == b
 }
 
 /** Режимы связи. Выбирает администратор в панели, автоматически они не переключаются. */
@@ -367,8 +371,15 @@ object LK {
     val CLIENT = setOf(HELLO, LOGS, UPDSTATE, FGET, CHATS)
 }
 
-@Serializable data class HelloBody(val name: String = "", val ver: String = "", val vc: Int = 0, val state: String = "ok", val err: String = "", val logBytes: Long = 0, val pinned: Boolean = false, val door: String = "", val net: String = "")
-@Serializable data class SubBody(val since: Long = 0, val leaseMs: Long = DevRules.LEASE, val adminName: String = "")
+@Serializable data class HelloBody(
+    val name: String = "", val ver: String = "", val vc: Int = 0, val state: String = "ok", val err: String = "", val logBytes: Long = 0,
+    val pinned: Boolean = false, val door: String = "", val net: String = "",
+    val proto: Int = DevRules.PROTO, val sid: String = "", val ack: Boolean = false, val lan: String = "",
+)
+@Serializable data class SubBody(
+    val since: Long = 0, val leaseMs: Long = DevRules.LEASE, val adminName: String = "",
+    val sid: String = "", val ack: Boolean = false, val adminVc: Int = 0, val adminVer: String = "",
+)
 @Serializable data class PullBody(val rid: String, val fromTs: Long = 0, val toTs: Long = 0)
 @Serializable data class LogsBody(val seq: Long = 0, val rid: String = "", val last: Boolean = true, val text: String = "")
 @Serializable data class UpdStateBody(val vc: Int = 0, val state: String = "", val detail: String = "")
@@ -743,6 +754,8 @@ data class DevClientRec(
     val mode: String = DevMode.BRIDGE,     // как администратор подключается к этому клиенту
     val watch: Boolean = false,            // держать соединение и Live Logs в фоне
     val lanHost: String = "",              // IP[:порт] вручную; пусто = автообнаружение
+    val lanAuto: String = "",              // адреса LAN из HELLO клиента (для автоперехода с моста на прямое соединение)
+    val proto: Int = 0,                    // версия протокола клиента (0 = старая версия)
     val door: String = "", val net: String = "",
     val updState: String = "", val updTs: Long = 0,
     val liveTs: Long = 0,                  // время последнего принятого живого события (по нему докачивается пропущенное)
@@ -1015,15 +1028,19 @@ object NetWatch {
         else -> "other"
     }
 
-    fun start(ctx: Context) {
+    fun start(ctx: Context, onChange: () -> Unit = {}) {
         runCatching {
             val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) { UserLog.log(LogT.NET_AVAILABLE) }
-                override fun onLost(network: Network) { last = "none"; UserLog.log(LogT.NET_LOST) }
+                override fun onAvailable(network: Network) { UserLog.log(LogT.NET_AVAILABLE); runCatching { onChange() } }
+                override fun onLost(network: Network) { last = "none"; UserLog.log(LogT.NET_LOST); runCatching { onChange() } }
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                     val t = label(caps)
-                    if (t != last) { UserLog.log(LogT.NET_CHANGE, text = if (last.isEmpty()) t else "$last→$t"); last = t }
+                    if (t != last) {
+                        UserLog.log(LogT.NET_CHANGE, text = if (last.isEmpty()) t else "$last→$t")
+                        last = t
+                        runCatching { onChange() }
+                    }
                 }
             })
         }

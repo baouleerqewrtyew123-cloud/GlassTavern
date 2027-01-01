@@ -67,4 +67,8 @@ object LinkNet {
             i.inetAddresses.toList().filter { it is java.net.Inet4Address && !it.isLinkLocalAddress }.map { "${it.hostAddress} (${i.name})" }
         }
     }.getOrDefault(emptyList())
+
+    /** Только IPv4-адреса без имён интерфейсов: из них собирается подсказка для LAN-подключения. */
+    fun localIpv4(): List<String> = localAddrs().map { it.substringBefore(' ').trim() }
+        .filter { it.matches(Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) }.distinct()
 }

@@ -678,7 +678,7 @@ private fun CommandCenter(vm: VM, st: DevAdminState, online: Int, onTab: (DevTab
 @Composable
 private fun OverviewPanel(vm: VM, st: DevAdminState, inbox: List<SrcEvent>, onTab: (DevTab) -> Unit) {
     val now = System.currentTimeMillis()
-    val online = st.clients.count { DevRules.presence(it.lastSeen, vm.data.dev.onlineMin, now) == 0 }
+    val online = st.clients.count { vm.link.adminConnected(it.id) || DevRules.presence(it.lastSeen, vm.data.dev.onlineMin, now) == 0 }
     val ev = remember(inbox) { inbox.map { it.e } }
     val week = remember(ev) { LogStats.buckets(ev, now - 14 * DevRules.DAY, now, 14).toList() }
     val types = remember(ev) { LogStats.byType(ev).take(5) }
@@ -807,7 +807,8 @@ private fun ClientsPanel(vm: VM, st: DevAdminState) {
         st.clients.sortedByDescending { it.lastSeen }.forEachIndexed { i, c ->
             Appear(i) {
                 val ls = vm.link.status["a:" + c.id]
-                val pr = if (ls?.up == true && c.lastSeen > 0 && now - c.lastSeen <= vm.data.dev.onlineMin * 60_000L) 0 else DevRules.presence(c.lastSeen, vm.data.dev.onlineMin, now).coerceAtLeast(1)
+                val sameVer = DevRules.sameVersion(c.vc, Ota.versionCode(vm.app))
+                val pr = if (ls?.up == true) 0 else DevRules.presence(c.lastSeen, vm.data.dev.onlineMin, now).coerceAtLeast(1)
                 val col = when (pr) { 0 -> Mocha.green; 1 -> Mocha.yellow; else -> Mocha.overlay0 }
                 DevCard {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -826,10 +827,15 @@ private fun ClientsPanel(vm: VM, st: DevAdminState) {
                         ModeChips(vm, c)
                         if (c.mode == DevMode.LAN) Field("IP клиента (необязательно: иначе поиск по сети)", c.lanHost, { t -> vm.adminSetLan(c.id, t.filter { ch -> !ch.isWhitespace() }) })
                         if (c.watch) {
-                            val txt = if (ls == null) tr("Подключение…") else if (ls.up) tr("Канал открыт") + (if (c.door.isNotBlank()) " · " + c.door else "") else ls.detail.ifBlank { tr("Подключение…") }
+                            val txt = if (ls == null) tr("Подключение…") else if (ls.up) tr("Канал открыт") + (if (c.door.isNotBlank()) " · " + c.door else "") + (if (ls.detail.isNotBlank()) " · " + ls.detail else "") else ls.detail.ifBlank { tr("Подключение…") }
                             Text(raw(txt), fontSize = 12.sp, color = if (ls?.up == true) Mocha.green else Mocha.subtext)
                         } else Dim("Соединение выключено: включи переключатель справа.")
-                        Dim(tr("Версия") + ": ${c.ver.ifBlank { "—" }} · " + tr("Журнал на устройстве") + ": " + size(c.logBytes) + (if (c.net.isNotBlank()) " · " + c.net else ""))
+                        if (c.vc > 0) {
+                            val vtxt = if (sameVer) tr("Та же версия приложения") + " · " + c.ver.ifBlank { c.vc.toString() } else
+                                tr("Версия не совпадает") + ": " + c.ver.ifBlank { c.vc.toString() } + " ≠ " + APP_VERSION + ". " + tr("Обнови оба телефона")
+                            Text(raw(vtxt), fontSize = 12.sp, color = if (sameVer) Mocha.green else Mocha.yellow)
+                        }
+                        Dim(tr("Журнал на устройстве") + ": " + size(c.logBytes) + (if (c.net.isNotBlank()) " · " + c.net else "") + (if (c.proto > 0) " · proto ${c.proto}" else ""))
                         Dim(tr("Последний выход на связь") + ": " + (if (c.lastSeen > 0) stamp(c.lastSeen) else "—"))
                         if (c.err.isNotBlank()) Text(raw(tr("Последняя ошибка") + ": " + c.err), fontSize = 12.sp, color = Mocha.red)
                         if (c.updState.isNotBlank()) Dim(tr("Обновление") + ": " + c.updState)

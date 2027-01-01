@@ -33,8 +33,8 @@ def main() -> int:
         "vc": int(vc),
         "size": int(size),
         "sha": sha,
-        "notes": "Group chats, Frosted Glass, silent background work, performance, reliable client link. / "
-                 "Групповые чаты, Frosted Glass, фон без уведомления, оптимизация, надёжная связь с клиентом.",
+        "notes": "Same-version handshake, sticky developer link, LAN auto-fallback, wake lock. / "
+                 "Рукопожатие для одной версии, стабильная связь с разработчиком, автопереход на LAN, wake lock.",
         "src": "http",
         "ref": f"{base}/GlassTavern-{ver}.apk",
         "ts": 0,

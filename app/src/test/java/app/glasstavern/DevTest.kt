@@ -1,6 +1,7 @@
 package app.glasstavern
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.*
 import org.junit.Test
@@ -152,6 +153,21 @@ class DevTest {
         var m = 0
         try { DevNetRules.retry(5) { m++; throw java.io.IOException("530 Login incorrect") } } catch (e: java.io.IOException) { }
         assertEquals(1, m)
+    }
+
+    @Test fun handshakeVersionAndLanHelpers() {
+        val h = HelloBody(ver = "1.13.3", vc = 27, proto = DevRules.PROTO, sid = "s1", ack = true, lan = "192.168.1.5:47831")
+        val hb = json.decodeFromString<HelloBody>(json.encodeToString(h))
+        assertEquals("s1", hb.sid); assertTrue(hb.ack); assertEquals(DevRules.PROTO, hb.proto)
+        val sub = SubBody(sid = "s1", ack = true, adminVc = 27, adminVer = "1.13.3")
+        val sb = json.decodeFromString<SubBody>(json.encodeToString(sub))
+        assertTrue(sb.ack); assertEquals("s1", sb.sid); assertEquals(27, sb.adminVc)
+        assertTrue(DevRules.sameVersion(27, 27)); assertFalse(DevRules.sameVersion(27, 26)); assertFalse(DevRules.sameVersion(0, 0))
+        assertTrue(LanDisc.sameSubnet("192.168.1.5", "192.168.1.77")); assertFalse(LanDisc.sameSubnet("192.168.1.5", "192.168.2.77"))
+        assertFalse(LanDisc.sameSubnet("мусор", "192.168.1.77")); assertFalse(LanDisc.sameSubnet("192.168.1.5", "192.168.1"))
+        assertEquals("192.168.1.5:47831", LanDisc.lanTarget("10.0.0.2:1,192.168.1.5:47831", listOf("192.168.1.8")))
+        assertNull(LanDisc.lanTarget("10.0.0.2:1", listOf("192.168.1.8")))
+        assertEquals("10.0.0.2", LanDisc.lanTarget("10.0.0.2", listOf("10.0.0.9")))
     }
 
     @Test fun filtersAndStats() {

@@ -192,6 +192,44 @@ object LanDisc {
         val port = t.substring(i + 1).toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
         return if (host.isNotEmpty() && DevRules.validHost(host)) host to port else null
     }
+
+    /** Два IPv4-адреса в одной /24 (типичная домашняя Wi-Fi сеть) — значит, прямое LAN-соединение почти наверняка возможно. */
+    fun sameSubnet(a: String, b: String): Boolean {
+        fun octets(s: String): List<Int>? {
+            val p = s.trim().split('.')
+            if (p.size != 4) return null
+            val out = ArrayList<Int>(4)
+            for (x in p) {
+                val v = x.toIntOrNull() ?: return null
+                if (v !in 0..255) return null
+                out.add(v)
+            }
+            return out
+        }
+        val x = octets(a) ?: return false
+        val y = octets(b) ?: return false
+        return x[0] == y[0] && x[1] == y[1] && x[2] == y[2]
+    }
+
+    /** Из подсказки клиента «ip:port,ip:port» выбирает первый адрес, доступный из нашей же подсети. */
+    fun lanTarget(auto: String, locals: List<String>): String? {
+        for (part in auto.split(',')) {
+            val hp = hostPort(part.trim()) ?: continue
+            if (locals.any { sameSubnet(hp.first, it) }) return hp.first + (hp.second?.let { ":$it" } ?: "")
+        }
+        return null
+    }
+}
+
+/** Адрес LAN-двери этого процесса: попадает в HELLO, чтобы администратор мог перейти с моста на прямое соединение. */
+object LanInfo {
+    @Volatile var port: Int = 0
+
+    fun endpoints(): String {
+        val p = port
+        if (p <= 0) return ""
+        return LinkNet.localIpv4().take(4).joinToString(",") { "$it:$p" }
+    }
 }
 
 /** Отсев повторов живого потока: события старше последнего принятого и уже виденные в ту же миллисекунду пропускаются. */
@@ -443,10 +481,13 @@ class LanServer(private val ctx: Context, private val room: String) : LinkTransp
     private var nsd: NsdManager? = null
     private var reg: NsdManager.RegistrationListener? = null
     private var mlock: WifiManager.MulticastLock? = null
+    @Volatile private var boundPort: Int = 0
 
     override fun run(onUp: () -> Unit, onFrame: (ByteArray) -> Unit) {
         val ss = runCatching { ServerSocket(LanDisc.TCP) }.getOrElse { ServerSocket(0) }
         server = ss
+        boundPort = ss.localPort
+        LanInfo.port = boundPort
         try {
             runCatching {
                 val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
@@ -512,6 +553,7 @@ class LanServer(private val ctx: Context, private val room: String) : LinkTransp
 
     private fun shutdown() {
         closed = true
+        if (boundPort > 0 && LanInfo.port == boundPort) LanInfo.port = 0
         runCatching { server?.close() }
         runCatching { udp?.close() }
         for (c in conns) runCatching { c.close() }
@@ -534,7 +576,7 @@ class LanServer(private val ctx: Context, private val room: String) : LinkTransp
 }
 
 /** Direct Local, сторона администратора: ищет клиента (по IP вручную, UDP broadcast или mDNS) и держит с ним TCP-соединение. */
-class LanClient(private val ctx: Context, private val room: String, private val manual: String) : LinkTransport {
+class LanClient(private val ctx: Context, private val room: String, private val manual: String, private val fast: Boolean = false) : LinkTransport {
     override val kind = DevMode.LAN
     @Volatile private var closed = false
     @Volatile private var sock: Socket? = null
@@ -561,11 +603,11 @@ class LanClient(private val ctx: Context, private val room: String, private val 
         if (hp != null) {
             val host = hp.first
             hp.second?.let { return host to it }
-            val probed = runCatching { udpProbe(listOf(InetAddress.getByName(host)), 2500) }.getOrNull()
+            val probed = runCatching { udpProbe(listOf(InetAddress.getByName(host)), if (fast) 1200 else 2500) }.getOrNull()
             return probed ?: (host to LanDisc.TCP)
         }
-        udpProbe(broadcastTargets(), 2500)?.let { return it }
-        return nsdFind()
+        udpProbe(broadcastTargets(), if (fast) 1200 else 2500)?.let { return it }
+        return nsdFind(if (fast) 1200 else 3000)
     }
 
     private fun broadcastTargets(): List<InetAddress> {
@@ -605,7 +647,7 @@ class LanClient(private val ctx: Context, private val room: String, private val 
         return null
     }
 
-    private fun nsdFind(): Pair<String, Int>? {
+    private fun nsdFind(waitMs: Int): Pair<String, Int>? {
         val nm = ctx.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return null
         val latch = CountDownLatch(1)
         val box = arrayOfNulls<Pair<String, Int>>(1)
@@ -633,7 +675,7 @@ class LanClient(private val ctx: Context, private val room: String, private val 
         }
         val ok = runCatching { nm.discoverServices(LanDisc.SERVICE, NsdManager.PROTOCOL_DNS_SD, dl) }.isSuccess
         if (!ok) return null
-        latch.await(3, TimeUnit.SECONDS)
+        latch.await(waitMs.toLong(), TimeUnit.MILLISECONDS)
         runCatching { nm.stopServiceDiscovery(dl) }
         return box[0]
     }
@@ -666,9 +708,16 @@ class DevLinkHub(private val vm: VM) {
 
     fun poke() { pokes.trySend(Unit) }
 
+    /** Сеть появилась/сменилась (Wi-Fi ↔ мобильная, VPN): рвём старые сокеты, чтобы переподключиться сразу, а не ждать тайм-аута. */
+    fun networkChanged() {
+        for (d in doors.values) runCatching { d.t.close() }
+        for (s in sessions.values) runCatching { s.t?.close() }
+        poke()
+    }
+
     private fun main(f: () -> Unit) { vm.scope.launch { f() } }
     private fun setStatus(key: String, up: Boolean, detail: String = "") { status[key] = LinkStatus(up, detail) }
-    private fun backoffMs(fails: Int): Long = (1500L shl fails.coerceIn(0, 5)).coerceAtMost(45_000L)
+    private fun backoffMs(fails: Int): Long = (1200L shl fails.coerceIn(0, 3)).coerceAtMost(8000L)
 
     fun start() {
         if (running) { poke(); return }
@@ -695,11 +744,16 @@ class DevLinkHub(private val vm: VM) {
     // ============================== клиентская сторона
 
     private class Door(val kind: String, val t: LinkTransport) {
-        @Volatile var up = false
+        @Volatile var up = false                    // транспорт открыт
+        @Volatile var linked = false                // разработчик подтверждён (пришла верная команда)
         @Volatile var lease = 0L                    // до какого времени стримим живой журнал
         @Volatile var nextSeq = Long.MAX_VALUE      // с какого события продолжать поток
         @Volatile var lastFlush = 0L
         @Volatile var lastHello = 0L
+        @Volatile var lastAdmin = 0L
+        @Volatile var sid = ""
+        @Volatile var ack = false
+        @Volatile var adminVc = 0
     }
 
     private val doors = ConcurrentHashMap<String, Door>()
@@ -731,7 +785,9 @@ class DevLinkHub(private val vm: VM) {
             st.relay?.takeIf { it.ok }?.let { r ->
                 val sig = "${r.host}:${r.port}:${r.user}:${r.dir}:${r.tls}:${DevRules.sha(r.pass).take(8)}"
                 want[DevMode.FTP] = sig to {
-                    FtpTransport(r.toFtp(), room, admin = false, pollMs = { if (liveOn(DevMode.FTP)) 3000L else 15000L })
+                    FtpTransport(r.toFtp(), room, admin = false, pollMs = {
+                        if (liveOn(DevMode.FTP)) 2500L else if (dev.adminKey.isNotBlank()) 4000L else 8000L
+                    })
                 }
             }
         }
@@ -764,8 +820,9 @@ class DevLinkHub(private val vm: VM) {
                     t.run(
                         onUp = {
                             d.up = true; fails = 0; wasUp = true
-                            setStatus("c:$kind", true)
-                            UserLog.log(LogT.LINK_UP, "", "link", kind)
+                            // транспорт открыт, но разработчик ещё не подтверждён — «подключено» покажем после его команды
+                            setStatus("c:$kind", false, tr("Ожидание разработчика"))
+                            if (vm.data.dev.adminKey.isNotBlank()) runCatching { replyHello(d, force = true) }
                         },
                         onFrame = { b -> runCatching { onClientFrame(d, b) } },
                     )
@@ -779,7 +836,7 @@ class DevLinkHub(private val vm: VM) {
                 wasUp = false
                 fails++
             } finally {
-                d.up = false
+                d.up = false; d.linked = false
                 if (doors[kind] === d) doors.remove(kind)
                 runCatching { t.close() }
             }
@@ -798,14 +855,34 @@ class DevLinkHub(private val vm: VM) {
     }
 
     /** Приветствие не чаще раза в 10 секунд на дверь: после простоя из очереди моста приходит пачка старых команд. */
-    private fun replyHello(d: Door) {
+    private fun replyHello(d: Door, force: Boolean = false, sid: String = d.sid, ack: Boolean = d.ack) {
         val now = System.currentTimeMillis()
-        if (now - d.lastHello < 10_000L) return
+        if (!force && now - d.lastHello < 10_000L) return
         d.lastHello = now
         val dev = vm.data.dev
-        val h = HelloBody(dev.clientName, APP_VERSION, Ota.versionCode(vm.app), "ok", vm.devState.lastError.take(120), UserLog.sizeBytes,
-            dev.adminKey.isNotBlank(), d.kind, NetWatch.current)
+        val h = HelloBody(
+            name = dev.clientName, ver = APP_VERSION, vc = Ota.versionCode(vm.app), state = "ok",
+            err = vm.devState.lastError.take(120), logBytes = UserLog.sizeBytes,
+            pinned = dev.adminKey.isNotBlank(), door = d.kind, net = NetWatch.current,
+            proto = DevRules.PROTO, sid = sid, ack = ack, lan = LanInfo.endpoints(),
+        )
         sendClient(d, LK.HELLO, json.encodeToString(h))
+    }
+
+    /** Отмечает, что на этой двери есть настоящий подтверждённый разработчик (а не просто открытый транспорт). */
+    private fun markLinked(d: Door, kind: String) {
+        d.lastAdmin = System.currentTimeMillis()
+        val detail = if (d.adminVc > 0 && !DevRules.sameVersion(d.adminVc, Ota.versionCode(vm.app))) {
+            tr("Версия разработчика не совпадает")
+        } else ""
+        if (!d.linked) {
+            d.linked = true
+            setStatus("c:$kind", true, detail)
+            UserLog.log(LogT.LINK_UP, "", "link", kind)
+        } else {
+            val cur = status["c:$kind"]
+            if (cur == null || !cur.up || cur.detail != detail) setStatus("c:$kind", true, detail)
+        }
     }
 
     private fun markHandled(id: String) = vm.devStateUpdate { it.copy(handled = (it.handled + id).takeLast(500)) }
@@ -835,9 +912,10 @@ class DevLinkHub(private val vm: VM) {
         }
         if (chk == DevProto.Check.NEW_ADMIN) pair(env)
         markHandled(env.id)
+        markLinked(d, d.kind)
         val fresh = kotlin.math.abs(now - env.ts) <= 10 * 60_000L
         when (env.kind) {
-            LK.PING -> replyHello(d)
+            LK.PING -> replyHello(d, force = true)
             LK.SUB -> onSub(d, env, fresh)
             LK.UNSUB -> d.lease = 0
             LK.PULL -> onPull(d, env)
@@ -854,16 +932,24 @@ class DevLinkHub(private val vm: VM) {
     /** Администратор закрепляется при первой верной команде: тот, кто знает Client ID, получил его от пользователя сознательно. */
     private fun pair(env: DevEnv) {
         val name = runCatching { json.decodeFromString<SubBody>(env.body).adminName }.getOrDefault("").take(40)
-        main { vm.devSet { it.copy(adminKey = env.pub, adminName = name.ifBlank { DevCrypto.fingerprint(env.pub).take(9) }) } }
+        main {
+            vm.devSet { it.copy(adminKey = env.pub, adminName = name.ifBlank { DevCrypto.fingerprint(env.pub).take(9) }) }
+            vm.linkEnsure()
+        }
         UserLog.log(LogT.DEV_PAIRED, "", "dev", DevCrypto.fingerprint(env.pub))
     }
 
     private fun onSub(d: Door, env: DevEnv, fresh: Boolean) {
-        replyHello(d)
         val b = runCatching { json.decodeFromString<SubBody>(env.body) }.getOrDefault(SubBody())
+        d.sid = b.sid
+        d.ack = b.ack
+        if (b.adminVc > 0) d.adminVc = b.adminVc
+        markLinked(d, d.kind)
+        // На SUB с подтверждением отвечаем всегда, без 10-секундного троттлинга: иначе потерянный HELLO не даст админу подтвердить сессию.
+        replyHello(d, force = b.ack, sid = b.sid, ack = b.ack)
         val now = System.currentTimeMillis()
         val wasLive = d.lease > now
-        d.lease = now + b.leaseMs.coerceIn(30_000L, 15 * 60_000L)
+        d.lease = now + b.leaseMs.coerceIn(30_000L, DevRules.LEASE)
         if (wasLive) return
         // поток идёт с этого момента; то, что администратор пропустил (с b.since), докачиваем из файла и памяти
         val snap = synchronized(ring) { ring.toList() }
@@ -1039,7 +1125,10 @@ class DevLinkHub(private val vm: VM) {
     }
 
     private fun onUnpair() {
-        for (d in doors.values) d.lease = 0
+        for (d in doors.values) {
+            d.lease = 0; d.linked = false; d.ack = false; d.sid = ""; d.adminVc = 0
+            setStatus("c:${d.kind}", false, tr("Ожидание разработчика"))
+        }
         main { vm.devSet { it.copy(adminKey = "", adminName = "", trustedAdmin = false) } }
         UserLog.log(LogT.DEV_UNPAIRED, "", "dev")
     }
@@ -1055,25 +1144,32 @@ class DevLinkHub(private val vm: VM) {
         }
     }
 
-    private var lastBreathe = 0L
-
     private suspend fun flushLoop() {
         while (true) {
             delay(400)
             val now = System.currentTimeMillis()
             for (d in doors.values) {
+                // Разработчик молчит дольше ALIVE_TTL — возвращаем «ожидание», но транспорт не трогаем:
+                // как только придёт его команда (SUB/PING), связь восстановится без переподключения.
+                if (d.linked && now - d.lastAdmin > DevRules.ALIVE_TTL) {
+                    d.linked = false
+                    setStatus("c:${d.kind}", false, tr("Ожидание разработчика"))
+                    UserLog.log(LogT.LINK_DOWN, "", "link", "${d.kind}: no heartbeat")
+                }
                 if (!d.up || d.lease <= now) continue
                 val period = when (d.kind) { DevMode.FTP -> 4000L; DevMode.BRIDGE -> 4000L; else -> 700L }
                 if (now - d.lastFlush < period) continue
                 d.lastFlush = now
                 runCatching { flush(d) }
             }
-            // Trusted admin: клиент сам «дышит» в фоне (короткий HELLO раз в 30 с), чтобы администратор мог подключиться
-            // к нему по любому методу в любой момент, даже если приложение свёрнуто. Уведомлений это не показывает.
-            val dev = vm.data.dev
-            if (dev.trustedAdmin && dev.inboxOn && dev.adminKey.isNotBlank() && now - lastBreathe > 30_000L) {
-                lastBreathe = now
-                for (d in doors.values) if (d.up) runCatching { replyHello(d) }
+            // Связь с администратором держим, пока сессия жива; давно не было HELLO — только помечаем в статусе, не разрывая.
+            for ((cid, s) in sessions) {
+                if (s.up && s.lastAlive > 0 && now - s.lastAlive > DevRules.ALIVE_TTL) {
+                    val cur = status["a:$cid"]
+                    if (cur == null || cur.detail != tr("Нет ответа клиента")) {
+                        setStatus("a:$cid", true, tr("Нет ответа клиента"))
+                    }
+                }
             }
         }
     }
@@ -1152,7 +1248,12 @@ class DevLinkHub(private val vm: VM) {
     private class Sess(val sig: String) {
         lateinit var job: Job
         @Volatile var t: LinkTransport? = null
-        @Volatile var up = false
+        @Volatile var transportUp = false              // транспорт открыт
+        @Volatile var up = false                       // клиент подтвердил рукопожатие (реально подключено)
+        @Volatile var confirmed = false
+        @Volatile var legacy = false                   // старый клиент: продлеваем подписку чаще (его максимум — 15 минут)
+        @Volatile var sid = ""                         // id текущей попытки рукопожатия
+        @Volatile var lastAlive = 0L
     }
 
     private val sessions = ConcurrentHashMap<String, Sess>()
@@ -1183,9 +1284,15 @@ class DevLinkHub(private val vm: VM) {
         }
     }
 
-    private fun makeAdminTransport(rec: DevClientRec): LinkTransport {
+    /**
+     * [lanTarget] не пуст — прямое LAN-соединение по известному адресу; [lanDiscovery] — быстрый поиск клиента
+     * в той же Wi-Fi сети (UDP broadcast / mDNS) перед fallback на Temporary Bridge.
+     */
+    private fun makeAdminTransport(rec: DevClientRec, lanTarget: String? = null, lanDiscovery: Boolean = false): LinkTransport {
         val relay = vm.adminState.relay
         val room = LinkCodec.room(rec.id)
+        if (lanTarget != null) return LanClient(vm.app, room, lanTarget)
+        if (lanDiscovery) return LanClient(vm.app, room, rec.lanHost, fast = true)
         return when (rec.mode) {
             DevMode.FTP -> {
                 if (!relay.ftp.ok) throw IOException(tr("Укажи адрес FTP-ретранслятора"))
@@ -1204,58 +1311,76 @@ class DevLinkHub(private val vm: VM) {
         return LinkCodec.seal(env, LinkCodec.key(cid))
     }
 
-    private fun subBody(cid: String): String {
+    private fun subBody(cid: String, sid: String = ""): String {
         val rec = vm.adminState.clients.firstOrNull { it.id == cid }
-        return json.encodeToString(SubBody(since = rec?.liveTs ?: 0L, leaseMs = DevRules.LEASE, adminName = vm.data.dev.clientName.ifBlank { "Developer" }))
+        return json.encodeToString(SubBody(
+            since = rec?.liveTs ?: 0L, leaseMs = DevRules.LEASE, adminName = vm.data.dev.clientName.ifBlank { "Developer" },
+            sid = sid, ack = sid.isNotBlank(), adminVc = Ota.versionCode(vm.app), adminVer = APP_VERSION,
+        ))
     }
+
+    private val handshakeDelays = longArrayOf(2_000L, 4_000L, 8_000L, 15_000L, 30_000L, 60_000L, 120_000L, 300_000L, 600_000L)
 
     private fun launchSession(cid: String, sig: String): Sess {
         val s = Sess(sig)
         s.job = scope.launch {
             var fails = 0
+            var autoLanTried = false
             while (isActive) {
                 val rec = vm.adminState.clients.firstOrNull { it.id == cid } ?: break
-                val t = try { makeAdminTransport(rec) } catch (e: Exception) {
-                    setStatus("a:$cid", false, DevNetRules.explain(e)); delay(10_000); continue
+                // Temporary Bridge: если клиент в той же Wi-Fi сети, сначала пробуем прямое LAN-соединение
+                // (по адресу из HELLO или быстрым broadcast/mDNS-поиском). Не вышло (AP isolation, чужой Wi-Fi) —
+                // сразу откатываемся на мост, ничего не теряя.
+                val tryAutoLan = rec.mode == DevMode.BRIDGE && !autoLanTried
+                val lanTarget = if (tryAutoLan) LanDisc.lanTarget(rec.lanAuto, LinkNet.localIpv4()) else null
+                val lanDiscovery = tryAutoLan && lanTarget == null
+                val t = try { makeAdminTransport(rec, lanTarget, lanDiscovery) } catch (e: Exception) {
+                    setStatus("a:$cid", false, DevNetRules.explain(e))
+                    if (tryAutoLan) { autoLanTried = true; continue }
+                    delay(10_000); continue
                 }
+                val usedAutoLan = tryAutoLan
+                s.sid = DevRules.newId("s")
+                s.transportUp = false
+                s.confirmed = false
+                s.legacy = false
+                s.lastAlive = 0L
                 s.t = t
                 try {
                     coroutineScope {
+                        // Первый SUB уходит сразу в onUp, дальше — быстрые повторы рукопожатия, пока клиент не ответит HELLO с нашим sid.
+                        // После подтверждения SUB раз в 15 минут продлевает подписку и заодно служит heartbeat (без лишнего PING-трафика).
                         val renew = launch {
+                            var n = 0
                             while (true) {
-                                delay(90_000)
-                                if (s.up) runCatching { t.send(sealCmd(cid, LK.SUB, subBody(cid), 10 * 60_000L)) }
-                            }
-                        }
-                        // Heartbeat: раз в 25 с лёгкий PING — соединение не засыпает, клиент отвечает HELLO без уведомлений,
-                        // а панель видит актуальный lastSeen. Никаких сообщений пользователю это не показывает.
-                        val beat = launch {
-                            while (true) {
-                                delay(25_000)
-                                if (s.up) runCatching { t.send(sealCmd(cid, LK.PING, "{}", 2 * 60_000L)) }
+                                val waitMs = if (s.confirmed) (if (s.legacy) 10 * 60_000L else 15 * 60_000L) else handshakeDelays[n.coerceAtMost(handshakeDelays.lastIndex)]
+                                delay(waitMs)
+                                if (s.confirmed) n = 0 else n++
+                                if (s.transportUp) runCatching { t.send(sealCmd(cid, LK.SUB, subBody(cid, s.sid), 10 * 60_000L)) }
                             }
                         }
                         try {
                             blockingWithClose(t) {
                                 t.run(
                                     onUp = {
-                                        s.up = true; fails = 0
-                                        setStatus("a:$cid", true)
-                                        runCatching { t.send(sealCmd(cid, LK.SUB, subBody(cid), 10 * 60_000L)) }
+                                        s.transportUp = true; fails = 0
+                                        runCatching { t.send(sealCmd(cid, LK.SUB, subBody(cid, s.sid), 10 * 60_000L)) }
+                                        if (!s.confirmed) setStatus("a:$cid", false, tr("Ожидание ответа клиента"))
                                         if (rec.mode == DevMode.FTP) scope.launch { pushRelay(cid, s) }
                                     },
                                     onFrame = { b -> runCatching { onAdminFrame(cid, b) } },
                                 )
                             }
-                        } finally { renew.cancel(); beat.cancel() }
+                        } finally { renew.cancel() }
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
                     setStatus("a:$cid", false, DevNetRules.explain(e))
+                    if (usedAutoLan) { autoLanTried = true; continue }
                     fails++
                 } finally {
-                    s.up = false; s.t = null
+                    s.up = false; s.confirmed = false; s.transportUp = false; s.t = null
                     runCatching { t.close() }
                     flushPendingLive(true)
                 }
@@ -1272,7 +1397,7 @@ class DevLinkHub(private val vm: VM) {
     private suspend fun pushRelay(cid: String, s: Sess) {
         val started = System.currentTimeMillis()
         var attempts = 0
-        while (s.up && attempts < 12) {
+        while (s.transportUp && attempts < 12) {
             val rec = vm.adminState.clients.firstOrNull { it.id == cid } ?: return
             if (rec.lastSeen >= started && rec.door == DevMode.FTP) return
             val relay = vm.adminState.relay
@@ -1321,11 +1446,34 @@ class DevLinkHub(private val vm: VM) {
             it.copy(
                 pub = env.pub, name = h.name.take(40).ifBlank { it.name }, ver = h.ver.take(20), vc = h.vc, state = h.state.take(12), err = h.err.take(120),
                 logBytes = h.logBytes, firstSeen = if (it.firstSeen == 0L) now else it.firstSeen, lastSeen = env.ts.coerceAtMost(now), keyChanged = false,
-                door = h.door.take(10), net = h.net.take(12),
+                door = h.door.take(10), net = h.net.take(12), proto = h.proto, lanAuto = h.lan.take(160),
             )
         }
+        // Рукопожатие: та же версия приложения обязана ответить на SUB с нашим sid (ack=true). Старые клиенты (vc ниже) принимаются
+        // как раньше — по первому HELLO, но с явной пометкой о несовпадении версии в панели.
+        val sess = sessions[cid]
+        if (sess != null) {
+            val myVc = Ota.versionCode(vm.app)
+            val matched = h.ack && h.sid.isNotBlank() && h.sid == sess.sid
+            val legacy = h.vc in 1 until myVc
+            if (matched || legacy) {
+                sess.lastAlive = now
+                sess.legacy = !matched
+                val detail = if (DevRules.sameVersion(h.vc, myVc)) "" else
+                    tr("Версия клиента") + ": " + h.ver.ifBlank { h.vc.toString() } + " ≠ " + APP_VERSION
+                if (!sess.up) {
+                    sess.confirmed = true
+                    sess.up = true
+                    setStatus("a:$cid", true, detail)
+                    UserLog.log(LogT.LINK_UP, "", "link", "admin:" + h.door.ifBlank { sess.t?.kind ?: DevMode.BRIDGE })
+                } else {
+                    val cur = status["a:$cid"]
+                    if (cur == null || !cur.up || cur.detail != detail) setStatus("a:$cid", true, detail)
+                }
+            }
+        }
         val up = vm.adminState.update
-        if (up != null && h.vc in 1 until up.vc && announced[cid] != up.vc) {
+        if (up != null && sessions[cid]?.up == true && h.vc in 1 until up.vc && announced[cid] != up.vc) {
             announced[cid] = up.vc
             scope.launch { runCatching { announceUpdate(cid) } }
         }

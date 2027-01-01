@@ -163,6 +163,8 @@ class LinkService : Service() {
  * пустой текст, без звука и значка. Отдельных «Связь с разработчиком активна» / «Приложение готово к работе» нет.
  */
 class KeepService : Service() {
+    private var lock: PowerManager.WakeLock? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val app = application as App
         // Trusted admin => уведомление гарантированно скрыто (канал NONE)
@@ -174,8 +176,30 @@ class KeepService : Service() {
         }.isSuccess
         // тёплый процесс: сразу поднимаем хаб связи (мост/LAN/FTP); сам сервис больше ничего не запускает
         runCatching { app.vm.link.start() }
+        // Держим CPU активным, пока нужна постоянная связь: иначе Doze усыпляет потоки и SSE/сокет «отваливается» при свёрнутом приложении.
+        val keepLink = runCatching {
+            val vm = app.vm
+            vm.data.dev.trustedAdmin || vm.data.dev.linkBg || vm.adminState.clients.any { it.watch } ||
+                (vm.data.dev.inboxOn && vm.data.dev.adminKey.isNotBlank())
+        }.getOrDefault(false)
+        if (keepLink) {
+            if (lock == null) runCatching {
+                lock = getSystemService(PowerManager::class.java)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "glasstavern:link")
+                    .apply { setReferenceCounted(false); acquire(24 * 3600 * 1000L) }
+            }
+        } else {
+            runCatching { lock?.takeIf { it.isHeld }?.release() }
+            lock = null
+        }
         if (!ok) stopSelf()
         return START_STICKY
+    }
+
+    override fun onDestroy() {
+        runCatching { lock?.takeIf { it.isHeld }?.release() }
+        lock = null
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
